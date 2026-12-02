@@ -18,7 +18,22 @@ local function open(side)
     end
     vim.cmd.diffoff({ bang = true })
     vim.cmd.only()
-    vim.cmd('leftabove Gvdiffsplit ' .. vim.g.review_base)
+    -- `<rev>:./<name>` resolves relative to `cwd`, so no repo-root math is needed.
+    local exists = vim.system(
+        { 'git', 'cat-file', '-e', vim.g.review_base .. ':./' .. vim.fn.expand('%:t') },
+        { cwd = vim.fn.expand('%:p:h') }
+    ):wait().code == 0
+    if exists then
+        vim.cmd('leftabove Gvdiffsplit ' .. vim.g.review_base)
+    else
+        -- New file: fugitive errors on a missing path, so diff against an empty scratch buffer.
+        vim.cmd('leftabove vnew')
+        vim.bo.buftype = 'nofile'
+        vim.bo.bufhidden = 'wipe'
+        vim.cmd.diffthis()
+        vim.cmd.wincmd('p')
+        vim.cmd.diffthis()
+    end
     -- Gvdiffsplit doesn't reliably leave the cursor in either pane.
     local win = side == 'left' and vim.fn.win_getid(1) or vim.fn.bufwinid(buf)
     if win ~= -1 then
@@ -29,7 +44,8 @@ end
 -- Move through the argument list with `cmd` (`next` or `previous`), then diff,
 -- staying in the pane the cursor was in.
 local function step(cmd)
-    local side = vim.api.nvim_buf_get_name(0):match('^fugitive:') and 'left' or 'right'
+    -- The base (fugitive or empty scratch) is always window 1 of 2.
+    local side = vim.fn.winnr() == 1 and vim.fn.winnr('$') > 1 and 'left' or 'right'
     local ok, err = pcall(vim.cmd, cmd)
     if not ok then
         -- e.g. "E165: Cannot go beyond last file"

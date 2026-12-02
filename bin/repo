@@ -38,10 +38,11 @@ if [[ -z "$(find "${LAST_VERSION_FILE}" -mtime -7 2>/dev/null)" ]] ; then
         rm "${BINARY}.tgz"
         chmod +x "${BINARY}"
 
-        # The version file is the final stamp that we were successful in download
-        echo "${LATEST_VERSION}" > "${LAST_VERSION_FILE}"
-
     fi
+
+    # The version file is the final stamp that the check (and any download) succeeded.
+    # Written even when the version is unchanged, so the next check is 7 days out.
+    echo "${LATEST_VERSION}" > "${LAST_VERSION_FILE}"
 
 fi
 exec "${CACHE_DIR}/repo" "${@}"

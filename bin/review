@@ -4,6 +4,8 @@
 # The diff behavior lives in `~/.config/nvim/lua/review.lua`.
 REVIEW_BASE=${1:-main}
 export REVIEW_BASE
+# `git diff --name-only` prints root-relative paths, so open them from the root.
+cd "$(git rev-parse --show-toplevel)" || exit
 files=$(git diff --name-only --diff-filter=d "$REVIEW_BASE") || exit
 [ -n "$files" ] || { echo "no changes vs $REVIEW_BASE"; exit; }
 
