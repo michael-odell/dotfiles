@@ -76,6 +76,6 @@
   "autoScrollEnabled": true,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true,
-  "gitAttribution": false
+  "gitAttribution": false,
+  "idleCompaction": true
 }

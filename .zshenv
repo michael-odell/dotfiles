@@ -62,6 +62,9 @@ export CLAUDE_CODE_DISABLE_MOUSE_CLICKS=1
 if [[ -z "${CLAUDECODE}" ]] ; then
     export MOLE_AGE_KEY_CMD_DEV="op read op://private/homelab-age/private_key"
     export MOLE_AGE_KEY_CMD_PROD="op read op://private/homelab-age-prod/private_key"
+else
+    unset MOLE_AGE_KEY_CMD_DEV
+    unset MOLE_AGE_KEY_CMD_PROD
 fi
 
 # Without this, helm on macos uses a different path
