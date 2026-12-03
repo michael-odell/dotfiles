@@ -30,8 +30,7 @@ load_brew () {
         typeset -gx HOMEBREW_REPOSITORY=${brew_path}
     fi
 
-    # Brew goes first.  Removing existing entries keeps repeated loads from growing PATH.
-    path=(${brew_path}/bin ${brew_path}/sbin ${path:#${brew_path}/(bin|sbin)})
+    path+=(${brew_path}/bin ${brew_path}/sbin ${path:#${brew_path}/(bin|sbin)})
 
     # infopath is tied to INFOPATH in .zshenv
     infopath=(${brew_path}/share/info ${infopath:#${brew_path}/share/info})
@@ -62,7 +61,7 @@ fi
 # PATH.  `(Ie)` is an exact-match array lookup (0 if absent).
 if [[ -d ~/.venv && ${path[(Ie)$HOME/.venv/bin]} -eq 0 ]] ; then
     export VIRTUAL_ENV=~/.venv
-    path=(~/.venv/bin $path)
+    path=(~/.venv/bin $path[@])
 fi
 
 [[ -f ~/.zsh/debug ]] && echo "--- END .zprofile $(declare -p path)" >&2
