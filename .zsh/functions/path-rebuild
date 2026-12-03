@@ -1,0 +1,24 @@
+# Set PATH to: inherited extras, $path_front, system dirs, $path_back.  Called from .zshenv.
+#
+# "Extras" are inherited directories found in none of those lists, e.g. an activated venv or a parent
+# shell's fnm node.  They go first because whoever added them meant them to win.  Everything else is
+# placed by the lists alone, so the result doesn't depend on the order PATH arrived in.
+
+local -a system
+if [[ -r /etc/paths ]] ; then
+    # macOS: the files path_helper reads.  `$(<file)` reads without forking.
+    local f
+    for f in /etc/paths /etc/paths.d/*(N) ; do
+        system+=( ${(f)"$(<$f)"} )
+    done
+else
+    system=( /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin /usr/games /snap/bin )
+fi
+# Drop directories that don't exist
+system=( ${^system}(N) )
+
+local -a known=( $path_front $system $path_back )
+local -a extras=( ${path:|known} )
+path=( ${^extras}(N) $path_front $system $path_back )
+
+# vim: set ft=zsh:

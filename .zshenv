@@ -3,37 +3,66 @@
 fpath=(~/.zsh/functions $fpath)
 autoload ${fpath[1]}/*(:t)
 
-if [[ ${OSTYPE} == darwin* ]] ; then
-    # If you want the macOS path_helper to set a MANPATH, the variable must
-    # exist when /etc/zprofile is loaded (ref: man path_helper)
-    #
-    # This needs to be in .zshenv and not .zprofile in order for these to be set in non-login shells
-    typeset -xT MANPATH manpath
-    typeset -xT INFOPATH infopath
-fi
+typeset -U path fpath
+typeset -xUT INFOPATH infopath
 
 print -v HOSTNAME_SHORT -P %m     # Set HOSTNAME_SHORT in OS-independent way
+
+# Turn on color for BSD versions of tools like ls
+export CLICOLOR=true
+
+# Skip /etc/zprofile, /etc/zshrc, and friends.  On macOS, /etc/zprofile runs path_helper, which makes it
+# really difficult to keep a sane path ordering through subshells. The bits of /etc/zshrc worth having
+# are copied into .zshrc.
+[[ ${OSTYPE} == darwin* ]] && setopt no_global_rcs
+
+# Homebrew: the same variables as `brew shellenv`, without running brew on every shell start.
+#
+# ref: https://docs.brew.sh/Manpage#shellenv
+if [[ -x /opt/homebrew/bin/brew ]] ; then
+    export HOMEBREW_PREFIX=/opt/homebrew HOMEBREW_REPOSITORY=/opt/homebrew
+elif [[ -x /usr/local/bin/brew ]] ; then
+    export HOMEBREW_PREFIX=/usr/local HOMEBREW_REPOSITORY=/usr/local/Homebrew
+fi
+if [[ -n ${HOMEBREW_PREFIX} ]] ; then
+    export HOMEBREW_CELLAR=${HOMEBREW_PREFIX}/Cellar
+    infopath=(${HOMEBREW_PREFIX}/share/info $infopath)
+    # ref: https://docs.brew.sh/Shell-Completion
+    fpath=(${HOMEBREW_PREFIX}/share/zsh/site-functions $fpath)
+fi
+
+# PATH is built from these lists in every shell (login or not, interactive or not), so a subshell,
+# tmux pane, or ssh session ends up with the same order as a fresh terminal. ~/.zshenv.local may add
+# machine-specific directories to either list.
+#
+#   path_front  ahead of system dirs.  Brew is here so its bash, git, etc. win over macOS's.
+#   path_back   after system dirs
+typeset -aU path_front path_back
+path_front=(
+    ~/bin(N)
+    ~/.local/bin(N)
+    ~/.venv/bin    # no (N): it's created below, after PATH can find brew's python3
+    ${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/bin}
+    ${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/sbin}
+)
+
 [[ -r ~/.zshenv.local ]] && source ~/.zshenv.local
 
+path-rebuild
+
+if [[ ! -d ~/.venv && -n ${commands[python3]} ]] ; then
+    echo "Initializing personal python venv..." >&2
+    python3 -m venv ~/.venv
+    rehash    # the check above cached brew's python3
+fi
+
+# Use the personal venv unless the parent shell activated a different one
+[[ -d ~/.venv ]] && export VIRTUAL_ENV=${VIRTUAL_ENV:-~/.venv}
 
 # NOTE: The (N) in the list "nulls" the item if the directory doesn't
 # exist
 typeset -xUT PRJPATH prjpath
 prjpath=(~/src/*/(N) ~/src(N) ~/wd/*/(N) ~/wd(N) ~/contrib/*/(N) ~/contrib(N) ~/src/learn(N) ~/.zsh/plugins(N) ~/ai)
-
-
-# I use this to avoid having a distinction between login and non-login shells.  This sources the two
-# files that might not normally be sourced by zsh on its own.
-#
-# This is nice because on macOS the PATH is different in a shell than its subshell because of the way
-# /etc/zprofile calls path_helper and this keeps my path the same no matter which way it went.
-#
-if [[ ! -o login ]] ; then
-    [[ -r /etc/zprofile ]] && source /etc/zprofile
-    source ${ZDOTDIR:-$HOME}/.zprofile
-fi
-
-path=( ~/bin ~/.local/bin(N) $path[@] )
 
 if [[ -z "${SSH_CONNECTION}" && -r "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]] ; then
     export SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"

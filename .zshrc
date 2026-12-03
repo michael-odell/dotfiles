@@ -7,6 +7,11 @@ zstyle ':completion:*' cache-path $HOME/.cache/zsh-completion
 
 zmodload zsh/datetime
 
+setopt combining_chars
+
+# Useful particularly for macos Terminal.app
+[[ -r /etc/zshrc_${TERM_PROGRAM} ]] && source /etc/zshrc_${TERM_PROGRAM}
+
 [[ -r ~/.dotfilesrc ]] && source ~/.dotfilesrc
 [[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
 
@@ -67,6 +72,16 @@ stty -ixon
 
 fpath=($fpath ~/.asdf/completions)
 
+# Explicitly use emacs bindings even though I have EDITOR set to vi
+bindkey -e
+
+# Forward delete (fn+delete on a Mac)
+if [[ -n ${terminfo[kdch1]} ]] ; then
+    bindkey -- ${terminfo[kdch1]} delete-char
+elif [[ ${TERM} != dumb ]] ; then
+    print -u2 "zshrc: TERM=${TERM} terminfo lacks kdch1"
+fi
+
 plugins-load
 
 autoload -Uz compinit
@@ -94,9 +109,6 @@ if [[ -n ${commands[nvim]} ]] ; then
     alias vim=nvim
     export EDITOR=nvim
 fi
-
-# Explicitly use emacs bindings even though I have EDITOR set to vi
-bindkey -e
 
 
 GITHUB=git@github.com:
