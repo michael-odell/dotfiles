@@ -71,6 +71,13 @@ local -a missing
 missing=( ${(f)"$(cd ~ && mise ls --missing 2>/dev/null | awk '{ print $1 "@" $2 }')"} )
 if (( ${#missing} )) ; then
     print -u2 "mise-ensure: installing ${missing}"
+    # The runtimes other tools install with go first: installed in the same run, pipx can start
+    # before python is there and pick up the system's, e.g. macOS's 3.9.
+    local -a runtimes=( ${(M)missing:#(node|python|uv|pipx)@*} )
+    if (( ${#runtimes} )) && ! ( cd ~ && mise install ${runtimes%%@*} ) ; then
+        print -u2 "mise-ensure: install failed; the next shell retries"
+        return 0
+    fi
     if ! ( cd ~ && mise install ) ; then
         print -u2 "mise-ensure: install failed; the next shell retries"
         return 0
