@@ -1,0 +1,33 @@
+# Install mise's tools (see ~/.config/mise/config.toml and its lockfile) when these have changed since
+# the last successful run, e.g. after a `dotfiles pull` bumps a version.  Called from .zshrc.
+#
+# The stamp is written only on success, so each new shell retries a failed install.
+
+if (( ! ${+commands[mise]} )) ; then
+    print -u2 "mise-ensure: mise isn't installed"
+    return 1
+fi
+
+local config=~/.config/mise/config.toml
+local lock=~/.config/mise/mise.lock
+local stamp=${XDG_STATE_HOME:-~/.local/state}/dotfiles/mise-installed
+[[ -r ${config} ]] || return 0
+[[ -e ${stamp} && ! ${config} -nt ${stamp} && ! ${lock} -nt ${stamp} ]] && return 0
+
+# From ~, so a project config in the current directory doesn't join in.  `ls --missing` is local
+# and quick; e.g. `jq@1.8.2`.
+local -a missing
+missing=( ${(f)"$(cd ~ && mise ls --missing 2>/dev/null | awk '{ print $1 "@" $2 }')"} )
+if (( ${#missing} )) ; then
+    print -u2 "mise-ensure: installing ${missing}"
+    if ! ( cd ~ && mise install ) ; then
+        print -u2 "mise-ensure: install failed; the next shell retries"
+        return 0
+    fi
+    rehash
+fi
+
+mkdir -p ${stamp:h}
+touch ${stamp}
+
+# vim: set ft=zsh:

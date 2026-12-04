@@ -2,7 +2,7 @@
 [[ -f ~/.zsh/debug ]] && declare -p path >&2
 
 zstyle ':completion:*' use-cache
-mkdir -p ~/.cache/zsh-completion
+[[ -d ~/.cache/zsh-completion ]] || mkdir -p ~/.cache/zsh-completion
 zstyle ':completion:*' cache-path $HOME/.cache/zsh-completion
 
 zmodload zsh/datetime
@@ -14,25 +14,6 @@ setopt combining_chars
 
 [[ -r ~/.dotfilesrc ]] && source ~/.dotfilesrc
 [[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
-
-#if [[ ! -d ~/.asdf && ${DOTFILES_INSTALL} -eq 1 ]] ; then
-#    git clone --branch v0.14.0 \
-#        -c advice.detachedHead=false \
-#        https://github.com/asdf-vm/asdf.git ~/.asdf
-#fi
-#
-#export ASDF_FORCE_PREPEND=yes
-#export ASDF_DATA_DIR=$HOME/.local/asdf
-#[[ -r ~/.asdf/asdf.sh ]] && source ~/.asdf/asdf.sh
-
-# NOTE: as of 2024-04, bug affects helm/stern version locking on arm mac -- see asdf-ensure-available
-#asdf-ensure-available \
-#    argocd 2.9.3 \
-#    helm 3.14.4 \
-#    kubectl 1.29.3 \
-#    stern 1.28.0 \
-#    terraform  1.2.9 \
-#    oci 3.44.3 \
 
 # On mac, use the 1Password socket rather than the one set up by launchd when you're local
 if [[ ${SSH_AUTH_SOCK} =~ ^/private/tmp/com.apple.launchd \
@@ -62,6 +43,9 @@ if [[ -r ~/.dotfiles.git/FETCH_HEAD ]] && older-than 30d ~/.dotfiles.git/FETCH_H
     dotfiles pull
 fi
 
+# After the pull, which may have bumped a pinned version
+(( ${+commands[mise]} )) && mise-ensure
+
 # I don't use the cursor application, preferring the cursor CLI instead.  But I tend to forget that it's
 # command is cursor-agent rather than cursor.  In any case, when I want to open the app, I use
 # non-terminal means to open it, so aliasing here will save me some trouble without causing much.
@@ -69,8 +53,6 @@ alias cursor=cursor-agent
 
 # Allow Ctrl-S as hotkey rather than terminal stop
 stty -ixon
-
-fpath=($fpath ~/.asdf/completions)
 
 # Explicitly use emacs bindings even though I have EDITOR set to vi
 bindkey -e
@@ -86,7 +68,17 @@ plugins-load
 
 autoload -Uz compinit
 autoload -U +X bashcompinit && bashcompinit
-compinit -d ~/.cache/zcompdump
+# Only once a day for the full check -- otherwise use the dump as is.  `(N.mh+24)` matches the dump if it
+# was modified more than 24 hours ago.
+() {
+    local stale=( ~/.cache/zcompdump(N.mh+24) )
+    if (( ${#stale} )) || [[ ! -e ~/.cache/zcompdump ]] ; then
+        compinit -d ~/.cache/zcompdump
+        touch ~/.cache/zcompdump
+    else
+        compinit -C -d ~/.cache/zcompdump
+    fi
+}
 
 
 alias es=envselect
@@ -217,4 +209,4 @@ _starship_nook() {
 }
 precmd_functions+=(_starship_nook)
 
-eval "$(starship init zsh)"
+cached-source starship init zsh

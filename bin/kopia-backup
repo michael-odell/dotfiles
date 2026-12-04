@@ -32,4 +32,4 @@ echo -n "Initiating backup on " ; date
 export KOPIA_LOG_DIR_MAX_AGE=168h
 export KOPIA_CONTENT_LOG_DIR_MAX_AGE=24h
 
-exec /opt/homebrew/bin/kopia --file-log-level=info snapshot create --all --no-progress
+exec kopia --file-log-level=info snapshot create --all --no-progress

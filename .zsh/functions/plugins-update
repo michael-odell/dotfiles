@@ -3,7 +3,7 @@ if [[ $# -gt 0 && $1 != "--force" ]] ; then
     return 2
 fi
 
-mkdir -p ~/.zsh/plugins
+[[ -d ~/.zsh/plugins ]] || mkdir -p ~/.zsh/plugins
 
 : ${PLUGIN_UPDATE_FREQUENCY:=7d}
 

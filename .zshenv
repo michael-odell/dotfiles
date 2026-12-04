@@ -42,6 +42,7 @@ path_front=(
     ~/bin(N)
     ~/.local/bin(N)
     ~/.venv/bin    # no (N): it's created below, after PATH can find brew's python3
+    ~/.local/share/mise/shims(N)
     ${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/bin}
     ${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/sbin}
 )

@@ -1,0 +1,65 @@
+# Global tool versions for every machine, through the shims in PATH (see ~/.zshenv).  A
+# mise.toml, .tool-versions or .nvmrc inside a repo will win over this.
+#
+# Versions here are what to track (`latest`, a major); the exact versions and per-platform checksums
+# are in mise.lock beside this file, so every machine installs the same bytes without asking
+# api.github.com.  `mise-bump` moves the lockfile to the newest releases.
+#
+# Download mirrors are machine-specific, in conf.d/.
+
+[settings]
+# .nvmrc / .node-version, as fnm read them
+idiomatic_version_file_enable_tools = ["node"]
+# A shim for a missing version (e.g. a repo's new .nvmrc) installs it rather than failing
+not_found_auto_install = true
+# These tools come only from mise.lock, and installing them never rewrites it; only `mise-bump`
+# does.
+locked = true
+locked_scopes = ["global"]
+
+[tools]
+# Newest major the repos pin, for directories without their own version
+node = "26"
+go = "latest"
+# Follows each repo's `packageManager` field itself
+"npm:pnpm" = "latest"
+# pex/pex pins classic yarn
+"npm:yarn" = "1"
+"npm:prettier" = "latest"
+"npm:jsonlint" = "latest"
+
+# Kubernetes and friends
+kubectl = "latest"
+helm = "latest"
+kind = "latest"
+kustomize = "latest"
+flux2 = "latest"
+istioctl = "latest"
+stern = "latest"
+vault = "latest"
+openbao = "latest"
+dyff = "latest"
+
+# Data and config
+jq = "latest"
+cue = "latest"
+gron = "latest"
+miller = "latest"
+grpcurl = "latest"
+"aqua:prometheus/prometheus" = "latest"
+"aqua:prometheus/alertmanager" = "latest"
+
+# Code and shell
+"aqua:neovim/neovim" = "latest"
+gh = "latest"
+ast-grep = "latest"
+just = "latest"
+shellcheck = "latest"
+shfmt = "latest"
+ripgrep = "latest"
+fd = "latest"
+tree-sitter = "latest"
+
+# Backup and sync
+rclone = "latest"
+kopia = "latest"

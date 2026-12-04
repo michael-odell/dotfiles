@@ -1,3 +1,6 @@
+zmodload -F zsh/stat b:zstat    # builtin saves forks and time
+zmodload zsh/datetime           # for EPOCHSECONDS
+
 local age_string age
 age_string=$1
 shift
@@ -6,16 +9,12 @@ time-to-seconds -v age $age_string
 local theline
 theline=$(( EPOCHSECONDS - age ))
 
+local file fileage
 for file in $@ ; do
+    # A missing file counts as old
+    zstat -A fileage +mtime -- $file 2>/dev/null || continue
 
-    local fileage
-    if [[ $OSTYPE == darwin* ]] ; then
-        fileage=$(stat -f%m $file)
-    else
-        fileage=$(stat -c%Y $file)
-    fi
-
-    if (( $fileage > $theline )) ; then
+    if (( fileage > theline )) ; then
         return 1
     fi
 done

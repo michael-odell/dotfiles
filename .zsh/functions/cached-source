@@ -1,14 +1,33 @@
-mkdir -p ~/.cache/cached-source
-local filename=~/.cache/cached-source/"${argv[*]//[^-A-Za-z0-9]/_}"
+# Source a command's output (e.g. `cached-source kubectl completion zsh`), caching it so later shells
+# don't run the same command.
+#
+# Regenerate cache when typical things around the command changes: its path (brew's and mise's include
+# the version), or when the file is newer than the cache.  A mise shim resolves to mise itself, so for
+# those, a newer mise.lock counts too.
 
 if (( ! ${#argv} )) ; then
     echo "cached-source: no command supplied" >&2
     return 1
 fi
 
-if [[ ! -e "${filename}" ]] ; then
+[[ -d ~/.cache/cached-source ]] || mkdir -p ~/.cache/cached-source
+local filename=~/.cache/cached-source/"${argv[*]//[^-A-Za-z0-9]/_}"
+
+local bin=${commands[$1]:A}
+local -a inputs=( ${bin} )
+[[ ${bin:t} == mise ]] && inputs+=( ~/.config/mise/mise.lock(N) )
+local header="# cached-source: ${bin}"
+
+local first= input stale=
+[[ -r ${filename} ]] && read -r first < ${filename}
+[[ ${first} == ${header} ]] || stale=1
+for input in ${inputs} ; do
+    [[ ${input} -nt ${filename} ]] && stale=1
+done
+
+if [[ -n ${stale} ]] ; then
     echo "cached-source: Generating cache for ${argv[*]}" >&2
-    "${argv[@]}" > ${filename}
+    { print -r -- ${header} ; "${argv[@]}" } > ${filename}
 
     if [[ $? -ne 0 ]] ; then
         echo "cached-source: command failed: ${argv[*]}" >&2

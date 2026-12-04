@@ -1,0 +1,38 @@
+#!/usr/bin/env zsh
+
+# Move the global lockfile (~/.config/mise/mise.lock) to the newest releases that
+# ~/.config/mise/config.toml allows, install, and print what changd.
+# print what changed.
+#
+#   mise-bump              every tool
+#   mise-bump node helm    just these
+#
+# Needs MISE_GITHUB_TOKEN, a github.com token (fine-grained, public repositories, no permissions) to
+# avoid github rate-limiting.
+#
+# To add a tool, add it to the config and run `mise-bump TOOL`.
+
+set -euo pipefail
+
+platforms=macos-arm64,linux-arm64,linux-x64
+lock=~/.config/mise/mise.lock
+
+if [[ -z ${MISE_GITHUB_TOKEN:-} ]] ; then
+    print -u2 "mise-bump: MISE_GITHUB_TOKEN isn't set.  It's required to avoid rate-limiting."
+    exit 1
+fi
+
+# `tool version` per line, e.g. `node 26.14.0`
+versions() {
+    awk '/^\[\[tools\./ { sub(/^\[\[tools\./, ""); sub(/\]\]$/, ""); gsub(/"/, ""); tool = $0 }
+         /^version = / && tool { gsub(/"/, "", $3); print tool, $3; tool = "" }' $lock 2>/dev/null | sort
+}
+
+before=$(versions)
+cd ~
+mise lock --global --bump --platform ${platforms} "$@"
+mise install --quiet
+
+# Changed and new tools, e.g. `helm 4.3.2 -> 4.4.0`
+join -a 2 -e - -o 0,1.2,2.2 <(print -r -- ${before}) <(versions) \
+    | awk '$2 != $3 { printf "%-30s %-12s -> %s\n", $1, $2, $3 }'
