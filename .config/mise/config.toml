@@ -5,8 +5,8 @@
 # are in mise.lock beside this file, so every machine installs the same bytes without asking
 # api.github.com.  `mise-bump` moves the lockfile to the newest releases.
 #
-# To add a tool or change a version, edit [tools] and open a new shell (or run `mise-ensure`): it
-# locks the change and installs it.  Then commit this file, mise.lock and any new locks/.
+# To add, change or remove a tool, edit [tools] and open a new shell (or run `mise-ensure`): it
+# locks and installs, or unlocks and uninstalls.  Then commit this file, mise.lock and locks/.
 #
 # Download mirrors are machine-specific, in conf.d/.
 
