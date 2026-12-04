@@ -5,6 +5,9 @@
 # are in mise.lock beside this file, so every machine installs the same bytes without asking
 # api.github.com.  `mise-bump` moves the lockfile to the newest releases.
 #
+# To add a tool or change a version, edit [tools] and open a new shell (or run `mise-ensure`): it
+# locks the change and installs it.  Then commit this file, mise.lock and any new locks/.
+#
 # Download mirrors are machine-specific, in conf.d/.
 
 [settings]
@@ -12,10 +15,12 @@
 idiomatic_version_file_enable_tools = ["node"]
 # A shim for a missing version (e.g. a repo's new .nvmrc) installs it rather than failing
 not_found_auto_install = true
-# These tools come only from mise.lock, and installing them never rewrites it; only `mise-bump`
-# does.
+# These tools come only from mise.lock, and installing them never rewrites it; only `mise lock`
+# does, through mise-ensure and mise-bump.  (Hence `mise use --global` fails: it installs first.)
 locked = true
 locked_scopes = ["global"]
+# The Mac, and Linux on both architectures
+lockfile_platforms = ["macos-arm64", "linux-arm64", "linux-x64"]
 
 [tools]
 # Newest major the repos pin, for directories without their own version

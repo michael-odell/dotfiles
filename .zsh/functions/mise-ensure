@@ -1,7 +1,10 @@
 # Install mise's tools (see ~/.config/mise/config.toml and its lockfile) when these have changed since
-# the last successful run, e.g. after a `dotfiles pull` bumps a version.  Called from .zshrc.
+# the last successful run, e.g. after a `dotfiles pull` bumps a version.  Called from .zshrc, so
+# editing the config and opening a new shell is enough: entries the lockfile doesn't cover (a new
+# tool, or a changed version such as node `26` -> `27`) are locked first, which needs
+# MISE_GITHUB_TOKEN (see mise-bump).
 #
-# The stamp is written only on success, so each new shell retries a failed install.
+# The stamp is written only on success, so each new shell retries a failure.
 
 if (( ! ${+commands[mise]} )) ; then
     print -u2 "mise-ensure: mise isn't installed"
@@ -13,6 +16,42 @@ local lock=~/.config/mise/mise.lock
 local stamp=${XDG_STATE_HOME:-~/.local/state}/dotfiles/mise-installed
 [[ -r ${config} ]] || return 0
 [[ -e ${stamp} && ! ${config} -nt ${stamp} && ! ${lock} -nt ${stamp} ]] && return 0
+
+# [tools] entries whose `name = "version"` has no lockfile entry with that version among its
+# `specifiers`, e.g. a new `hyperfine = "latest"`.  Read locally, without asking mise.
+local lock_input=${lock}
+[[ -e ${lock} ]] || lock_input=/dev/null
+local -a unlocked
+unlocked=( ${(f)"$(awk -F ' = ' '
+    FILENAME == ARGV[1] {
+        if ($0 ~ /^\[\[tools\./) { tool = $0 ; sub(/^\[\[tools\./, "", tool) ; sub(/\]\]$/, "", tool) ; gsub(/"/, "", tool) }
+        else if (tool != "" && $1 == "specifiers") {
+            list = $2 ; gsub(/[[]|[]]|"|[[:space:]]/, "", list)
+            n = split(list, specs, ",")
+            for (i = 1 ; i <= n ; i++) locked[tool SUBSEP specs[i]] = 1
+            tool = ""
+        }
+        next
+    }
+    /^\[/ { in_tools = ($0 == "[tools]") ; next }
+    in_tools && NF == 2 && $1 !~ /^[[:space:]]*#/ {
+        name = $1 ; version = $2
+        sub(/[[:space:]]*#.*/, "", version) ; gsub(/"/, "", name) ; gsub(/"/, "", version)
+        if (!((name SUBSEP version) in locked)) print name
+    }' ${lock_input} ${config} 2>/dev/null)"} )
+
+if (( ${#unlocked} )) ; then
+    if [[ -z ${MISE_GITHUB_TOKEN:-} ]] ; then
+        print -u2 "mise-ensure: not in mise.lock, and no MISE_GITHUB_TOKEN to lock them: ${unlocked}"
+        return 1
+    fi
+    print -u2 "mise-ensure: locking ${unlocked}"
+    # From ~, so a project config in the current directory doesn't join in
+    if ! ( cd ~ && mise lock --global ${unlocked} ) ; then
+        print -u2 "mise-ensure: locking failed; the next shell retries"
+        return 0
+    fi
+fi
 
 # From ~, so a project config in the current directory doesn't join in.  `ls --missing` is local
 # and quick; e.g. `jq@1.8.2`.
