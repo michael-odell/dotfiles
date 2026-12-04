@@ -41,7 +41,6 @@ typeset -aU path_front path_back
 path_front=(
     ~/bin(N)
     ~/.local/bin(N)
-    ~/.venv/bin    # no (N): it's created below, after PATH can find brew's python3
     ~/.local/share/mise/shims(N)
     ${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/bin}
     ${HOMEBREW_PREFIX:+${HOMEBREW_PREFIX}/sbin}
@@ -51,14 +50,8 @@ path_front=(
 
 path-rebuild
 
-if [[ ! -d ~/.venv && -n ${commands[python3]} ]] ; then
-    echo "Initializing personal python venv..." >&2
-    python3 -m venv ~/.venv
-    rehash    # the check above cached brew's python3
-fi
-
-# Use the personal venv unless the parent shell activated a different one
-[[ -d ~/.venv ]] && export VIRTUAL_ENV=${VIRTUAL_ENV:-~/.venv}
+# A venv a parent shell activated, but that's since been deleted
+[[ -n ${VIRTUAL_ENV:-} && ! -d ${VIRTUAL_ENV} ]] && unset VIRTUAL_ENV
 
 # NOTE: The (N) in the list "nulls" the item if the directory doesn't
 # exist

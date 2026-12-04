@@ -35,8 +35,7 @@ go = "latest"
 "npm:yarn" = "1"
 "npm:prettier" = "latest"
 "npm:jsonlint" = "latest"
-# For pypi: tools, which pipx installs (see `pypi.uvx`).  ~/.venv still comes first in PATH for
-# `python3` and `pip`.
+# Also `python3` and `pip` in shells, and what pipx installs pypi: tools with (see `pypi.uvx`)
 python = "3.14"
 pipx = "latest"
 # The `ansible` commands; the `ansible` package adds community collections on top
