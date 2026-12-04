@@ -20,6 +20,9 @@ not_found_auto_install = true
 locked = true
 locked_scopes = ["global"]
 # The Mac, and Linux on both architectures
+# pypi: tools through pipx rather than uv, which locks only their version.  uv would also lock
+# each one's dependency graph, recording the index URLs a machine resolved against.
+pypi.uvx = false
 lockfile_platforms = ["macos-arm64", "linux-arm64", "linux-x64"]
 
 [tools]
@@ -32,6 +35,12 @@ go = "latest"
 "npm:yarn" = "1"
 "npm:prettier" = "latest"
 "npm:jsonlint" = "latest"
+# For pypi: tools, which pipx installs (see `pypi.uvx`).  ~/.venv still comes first in PATH for
+# `python3` and `pip`.
+python = "3.14"
+pipx = "latest"
+# The `ansible` commands; the `ansible` package adds community collections on top
+ansible-core = "latest"
 
 # Kubernetes and friends
 kubectl = "latest"
@@ -47,6 +56,8 @@ dyff = "latest"
 
 # Data and config
 jq = "latest"
+# The Python yq, a jq wrapper; plain `yq` in mise is the unrelated Go one
+"pypi:yq" = "latest"
 cue = "latest"
 gron = "latest"
 miller = "latest"

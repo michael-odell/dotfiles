@@ -45,11 +45,23 @@ if (( ${#unlocked} )) ; then
         print -u2 "mise-ensure: not in mise.lock, and no MISE_GITHUB_TOKEN to lock them: ${unlocked}"
         return 1
     fi
-    print -u2 "mise-ensure: locking ${unlocked}"
-    # From ~, so a project config in the current directory doesn't join in
-    if ! ( cd ~ && mise lock --global ${unlocked} ) ; then
-        print -u2 "mise-ensure: locking failed; the next shell retries"
-        return 0
+    # npm: and pypi: tools need node, or python and pipx (or uv), installed to lock, so those are
+    # locked and installed first.  From ~, so a project config in the
+    # current directory doesn't join in.
+    local -a first=( ${(M)unlocked:#(node|python|uv|pipx)} ) rest=( ${unlocked:#(node|python|uv|pipx)} )
+    if (( ${#first} )) ; then
+        print -u2 "mise-ensure: locking and installing ${first}"
+        if ! ( cd ~ && mise lock --global ${first} && mise install ${first} ) ; then
+            print -u2 "mise-ensure: locking failed; the next shell retries"
+            return 0
+        fi
+    fi
+    if (( ${#rest} )) ; then
+        print -u2 "mise-ensure: locking ${rest}"
+        if ! ( cd ~ && mise lock --global ${rest} ) ; then
+            print -u2 "mise-ensure: locking failed; the next shell retries"
+            return 0
+        fi
     fi
 fi
 
