@@ -85,6 +85,7 @@
 /.zcompdump
 /go
 /.config/helm/repositories.*
+/.shiv
 
 
 # Locations I manage via git that shoudln't be stored in this repo
