@@ -74,6 +74,8 @@ shfmt = "latest"
 ripgrep = "latest"
 fd = "latest"
 tree-sitter = "latest"
+tmux = "latest"
+starship = "latest"
 
 # Backup and sync
 rclone = "latest"
