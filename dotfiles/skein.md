@@ -233,10 +233,10 @@ Claude, and always exits 0.
 
 ## Crag
 
-Crag, in zsh-wd-odell, mounts `~/skein` beside the other workspaces,
-at the same relative place, so worktree links work on both sides.  `crag claude` and `crag shell`
-pass `SKEIN`, `STRAND` and `SKEIN_DIR` (as the pod's path) into the pod with `SKEIN_SIDE=crag`, and
-`crag claude` names sessions with `skein claude-name`.
+Crag, in zsh-wd-odell, mounts `~/skein` beside the other workspaces, at the same relative place, so
+worktree links work on both sides. `crag claude` and `crag shell` pass `SKEIN`, `STRAND` and
+`SKEIN_DIR` (as the pod's path) into the pod with `SKEIN_SIDE=crag`, and `crag claude` names
+sessions with `skein claude-name`.
 
 ## Open questions
 
