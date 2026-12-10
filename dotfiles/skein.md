@@ -14,7 +14,7 @@ Crag support comes later; [configuration](#configuration) lists what it will nee
 - [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude), and `_skein_follow` and
   `_starship_location` in `.zshrc`: the shell side.
 - `.tmux.conf`: the [directory bindings](#strands) and status bar.
-`.claude/settings.json`: the [hook](#hook).
+- `.claude/settings.json`: the [hook](#hook).
 
 ## Relation to other tools
 
