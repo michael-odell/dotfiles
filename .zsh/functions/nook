@@ -1,4 +1,28 @@
 nook() {
+    # `nook color [color]`: show or set the current nook's color, kept across shells.  Colors are
+    # names from ~/.config/dotfiles/colors, or 0-255.
+    if [[ $1 == color ]] ; then
+        if [[ -z ${NOOK:-} ]] ; then
+            echo "nook: no nook set" >&2
+            return 1
+        fi
+        if (( $# == 1 )) ; then
+            print -r -- ${NOOK_COLOR}
+            return
+        fi
+        local -a reply
+        if ! color-lookup $2 ; then
+            color-lookup --names
+            echo "nook: colors are 0-255 or: ${reply[*]}" >&2
+            return 1
+        fi
+        local file=${XDG_STATE_HOME:-$HOME/.local/state}/nook/${NOOK}.color
+        mkdir -p ${file:h}
+        print -r -- $2 >${file}
+        nook ${NOOK}
+        return
+    fi
+
     export NOOK=$1
 
     if [[ -d ~/.kube/${NOOK} ]] ; then
@@ -19,12 +43,21 @@ nook() {
         fi
     fi
 
+    # A color chosen with `nook color` wins.
+    local override=${XDG_STATE_HOME:-$HOME/.local/state}/nook/${NOOK}.color
+    if [[ -r ${override} ]] ; then
+        export NOOK_COLOR=$(<${override})
+    fi
+
     if [[ -n "${TMUX}" ]] ; then
+        local -a reply
+        color-lookup ${NOOK_COLOR} || color-lookup 7
+
         # NOTE: These options are also set in .zshrc to ensure passing them along to new tmux sessions
         tmux set-option @nook "${NOOK}"
         tmux set-environment NOOK "${NOOK}"
 
-        tmux set-option @nook_style "bg=$NOOK_COLOR"
+        tmux set-option @nook_style "bg=colour${reply[1]},fg=colour${reply[2]}"
         tmux set-environment NOOK_COLOR "${NOOK_COLOR}"
     fi
 }

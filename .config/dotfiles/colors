@@ -1,0 +1,36 @@
+# Colors for nook, skein and the prompt, read by `color-lookup`: a name, its 256-color index, and a
+# text color that reads on it as a background.
+#
+# 0-15 follow the terminal's theme.  Under selenized dark, bright-* barely differ from the rest.
+# 16-255 are xterm's fixed palette, used here for what the theme lacks: orange, and dark-* shades
+# that stand apart from their theme colors.
+#
+# name            color  text
+black             0      15
+red               1      0
+green             2      0
+yellow            3      0
+blue              4      0
+magenta           5      0
+cyan              6      0
+white             7      0
+bright-black      8      15
+bright-red        9      0
+bright-green      10     0
+bright-yellow     11     0
+bright-blue       12     0
+bright-magenta    13     0
+bright-cyan       14     0
+bright-white      15     0
+orange            208    0
+dark-orange       166    15
+dark-red          88     15
+dark-green        22     15
+dark-yellow       136    0
+dark-blue         25     15
+dark-magenta      90     15
+dark-cyan         30     15
+violet            98     15
+pink              211    0
+gray              244    0
+dark-gray         238    15

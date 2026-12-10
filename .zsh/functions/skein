@@ -1,0 +1,15 @@
+skein() {
+    # Run [bin/skein](../../bin/skein), then change to a directory it names: `skein worktree` with no
+    # repo switches into the new worktree.  A function, because a script can't change this shell's
+    # directory.
+    local chdir rc
+    chdir=$(mktemp "${TMPDIR:-/tmp}/skein.XXXXXX") || return
+    SKEIN_CHDIR=${chdir} command skein "$@"
+    rc=$?
+    if [[ -s ${chdir} ]] ; then
+        cs "$(<${chdir})"
+    fi
+    rm -f ${chdir}
+    return ${rc}
+}
+# vim: set ft=zsh:

@@ -7,7 +7,7 @@ setopt ERR_EXIT NO_UNSET PIPE_FAIL EXTENDED_GLOB
 root=${SKEIN_ROOT:-$HOME/skein}
 prog=skein
 # Names that can't be skeins or strands, because the commands take them as subcommands.
-reserved=(new worktree status color rename done restore list strand claude-hook tmux-refresh help)
+reserved=(new worktree status color rename done restore list strand claude-hook claude-name tmux-refresh help)
 
 die() {
     print -ru2 -- "${prog}: $*"
@@ -20,10 +20,12 @@ skein                                list skeins
 skein <name>                         switch to a skein's most recent strand
 skein new [--nook N] [--color C] [-d] <name> [repo...]
                                      create a skein, its worktrees, and its strand `main`
-skein worktree [--branch B] [--base REF] <repo>
-                                     add a worktree of <repo> (name or owner/name) to this skein
+skein worktree [--branch B] [--base REF] [repo]
+                                     add a worktree of <repo> (name or owner/name) to this skein;
+                                     with no repo or `.`, of the repo here, and switch into it
 skein status                         branch and state of each worktree in this skein
-skein color [color]                  show or set this skein's color: 0-255 or a name like red
+skein color [color]                  show or set this skein's color: 0-255 or a name from
+                                     ~/.config/dotfiles/colors, e.g. orange
 skein rename [old] <new>             rename a skein
 skein done <name>                    remove a skein's worktrees and archive it
 skein restore <name>                 bring an archived skein back
@@ -93,9 +95,10 @@ find-clone() {
 
 # Add a worktree of repo $2 to skein $1, on branch $3 (default: the skein's name) from base $4
 # (default: the default branch of `upstream`, else `origin`).
+# Add a worktree of clone $2 to skein $1, on branch $3 (default: the skein's name) from base $4
+# (default: the default branch of `upstream`, else `origin`).
 add-worktree() {
-    local skein=$1 repo=$2 branch=${3:-$1} base=${4:-} clone
-    clone=$(find-clone $repo)
+    local skein=$1 clone=$2 branch=${3:-$1} base=${4:-}
     local name=${clone:h:t}/${clone:t}
     local dest=$root/$skein/$name
 
@@ -126,37 +129,30 @@ add-worktree() {
 }
 
 # A 256-color index for $1: 0-255, or a name as `nook` takes them, e.g. `red`, `bright-black`.
-color-index() {
-    local -A names=( black 0 red 1 green 2 yellow 3 blue 4 magenta 5 cyan 6 white 7
-                     bright-black 8 bright-red 9 bright-green 10 bright-yellow 11 bright-blue 12
-                     bright-magenta 13 bright-cyan 14 bright-white 15 )
-    if [[ -n ${names[$1]:-} ]] ; then
-        print -r -- ${names[$1]}
-    elif [[ $1 == <0-255> ]] ; then
-        print -r -- $1
-    else
-        die "colors are 0-255, black, red, green, yellow, blue, magenta, cyan, white, or bright-<one of those>"
+# Check that $1 is a color `color-lookup` knows: a name from the table, or 0-255.
+check-color() {
+    if ! color-lookup $1 ; then
+        color-lookup --names
+        die "colors are 0-255 or: ${reply[*]}"
     fi
 }
 
 # Skein $1's color index; bright black unless set.
+# Skein $1's color, as set; bright black unless set.
 skein-color() {
     local f=$root/$1/.skein/color
     if [[ -r $f ]] ; then
         print -r -- $(<$f)
     else
-        print -r -- 8
+        print -r -- bright-black
     fi
 }
 
 # The tmux style for skein $1's status bar label: its color behind, text that reads on it.
+# The tmux style for skein $1's status bar labels: its color behind, the table's text color on it.
 skein-style() {
-    local c fg=0
-    c=$(skein-color $1)
-    if (( c == 0 || c == 1 || c == 4 || c == 5 || c == 8 || (c >= 16 && c <= 21) || (c >= 232 && c <= 243) )) ; then
-        fg=15
-    fi
-    print -r -- "bg=colour$c,fg=colour$fg,bold"
+    color-lookup $(skein-color $1) || color-lookup bright-black
+    print -r -- "bg=colour${reply[1]},fg=colour${reply[2]},bold"
 }
 
 # Render skein $1's strands for each of its running sessions' status bars, as the session option
@@ -219,10 +215,11 @@ cmd-new() {
         print -r -- ${nook[-1]} >$root/$name/.skein/nook
     fi
     if (( ${#color} )) ; then
-        color-index ${color[-1]} >$root/$name/.skein/color
+        check-color ${color[-1]}
+        print -r -- ${color[-1]} >$root/$name/.skein/color
     fi
     for r ; do
-        add-worktree $name $r
+        add-worktree $name $(find-clone $r)
     done
     strand-open $name main ${detach[1]:-}
 }
@@ -249,10 +246,44 @@ cmd-switch() {
 cmd-worktree() {
     local -a branch base
     zparseopts -D -E -F -- -branch:=branch b:=branch -base:=base || exit 1
-    (( $# == 1 )) || die "usage: skein worktree [--branch B] [--base REF] <repo>"
+    (( $# <= 1 )) || die "usage: skein worktree [--branch B] [--base REF] [repo]"
     local skein
     skein=$(current)
-    add-worktree $skein $1 "${branch[-1]:-}" "${base[-1]:-}"
+    if [[ ${1:-.} != . ]] ; then
+        add-worktree $skein $(find-clone $1) "${branch[-1]:-}" "${base[-1]:-}"
+        return
+    fi
+
+    # The repo here, from its clone or any worktree of it, e.g. a clean clone `cs` landed in.
+    local common prefix
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+        || die "not in a repo; name one"
+    [[ $common == */.git ]] || die "not in a clone with a .git directory: ${common}"
+    prefix=$(git rev-parse --show-prefix)
+    local clone=${common:h}
+    local dest=$root/$skein/${clone:h:t}/${clone:t}
+    if [[ -e $dest ]] ; then
+        print -r -- "${clone:h:t}/${clone:t} is already in $skein"
+    else
+        add-worktree $skein $clone "${branch[-1]:-}" "${base[-1]:-}"
+    fi
+
+    # Switch to the same place in the worktree, as far as it exists there.
+    local there=${dest}/${prefix%/}
+    while [[ ! -d $there ]] ; do
+        there=${there:h}
+    done
+    chdir-to ${there%/}
+}
+
+# Have the calling shell change to $1.  The `skein` shell function passes a file in SKEIN_CHDIR and
+# changes there afterward; a script can't change its caller's directory itself.
+chdir-to() {
+    if [[ -n ${SKEIN_CHDIR:-} ]] ; then
+        print -r -- $1 >$SKEIN_CHDIR
+    else
+        print -r -- "now: cs $1"
+    fi
 }
 
 cmd-status() {
@@ -281,7 +312,8 @@ cmd-color() {
         skein-color $skein
         return
     fi
-    color-index $1 >$root/$skein/.skein/color
+    check-color $1
+    print -r -- $1 >$root/$skein/.skein/color
     local s style
     style=$(skein-style $skein)
     for s in ${(f)"$(sessions-of $skein)"} ; do
@@ -460,8 +492,16 @@ resume-claude() {
         dir=$(<${o:h}/dir)
         [[ $dir == /* ]] || dir=$sdir/$dir
         [[ -d $dir ]] || dir=$sdir
+        # A session from another side resumes through that side's command, e.g. `crag claude`.
+        local side=local cmd=claude
+        if [[ -r ${o:h}/side ]] ; then
+            side=$(<${o:h}/side)
+        fi
+        if [[ $side != local ]] ; then
+            cmd="$side claude"
+        fi
         pane=$(tmux new-window -d -P -F '#{pane_id}' -t "=$sess:" -c $dir)
-        tmux send-keys -t $pane "claude --resume ${o:h:t}" Enter
+        tmux send-keys -t $pane "$cmd --resume ${o:h:t}" Enter
     done
 }
 
@@ -596,6 +636,10 @@ cmd-claude-hook() {
             if [[ -n ${SKEIN_CLAUDE_NAME:-} && ! -e $rec/name ]] ; then
                 print -r -- ${SKEIN_CLAUDE_NAME} >$rec/name
             fi
+            # Where it runs, since a session resumes only where its ~/.claude is.
+            if [[ ! -e $rec/side ]] ; then
+                print -r -- ${SKEIN_SIDE:-local} >$rec/side
+            fi
             : >$rec/open ;;
         SessionEnd)
             rm -f $rec/open ;;
@@ -616,6 +660,11 @@ case ${1:-} in
     restore)        shift; cmd-restore "$@" ;;
     strand)         shift; cmd-strand "$@" ;;
     claude-hook)    shift; cmd-claude-hook "$@" ;;
+    # The next default Claude session name in this strand, for wrappers like `crag claude`.
+    claude-name)
+        [[ -n ${STRAND:-} && -d ${SKEIN_DIR:-}/.skein/strands/${STRAND} ]] || exit 1
+        sessions=( ${SKEIN_DIR}/.skein/strands/${STRAND}/claude/*(/N) )
+        print -r -- "${SKEIN}/${STRAND}-$(( ${#sessions} + 1 ))" ;;
     # From tmux's session-closed hook, with the closed session's name.
     tmux-refresh)
         if [[ ${2:-} == */* && -d $root/${2%%/*}/.skein ]] ; then

@@ -11,8 +11,10 @@ Crag support comes later; [configuration](#configuration) lists what it will nee
 
 - [bin/skein](../bin/skein): every command; [bin/strand](../bin/strand) runs `skein strand`.
 - [_skein](../.zsh/functions/_skein), [_strand](../.zsh/functions/_strand): completion.
-- [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude), and `_skein_follow` and
-  `_starship_location` in `.zshrc`: the shell side.
+- [skein](../.zsh/functions/skein), [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude),
+  and `_skein_follow` and `_starship_location` in `.zshrc`: the shell side.
+- [colors](../.config/dotfiles/colors), read by [color-lookup](../.zsh/functions/color-lookup): the
+  color names, shared with `nook`.
 - `.tmux.conf`: the [directory bindings](#strands) and status bar.
 - `.claude/settings.json`: the [hook](#hook).
 
@@ -32,7 +34,7 @@ branches don't get lost.  Skein only borrows clones from it, and the two stay se
   <owner>/<repo>/                  worktree of a clean clone found through PRJPATH
   .skein/
     nook                           optional: the nook strands start in
-    color                          optional: the skein's color, a 256-color index
+    color                          optional: the skein's color, a name or 256-color index
     worktrees                      written by `skein done`: each clone and branch, for restore
     strands/<strand>/
       dir                          where the strand starts, relative to the skein
@@ -60,7 +62,7 @@ directories under it with a `.git` file, each of which names its clone.
 
 ## Worktrees
 
-`skein worktree <repo> [--branch B] [--base REF]` takes `pt-helm` or `cban-ops/pt-helm`, finds the
+`skein worktree [--branch B] [--base REF] <repo>` takes `pt-helm` or `cban-ops/pt-helm`, finds the
 clone through PRJPATH the way `cs` does, then:
 
 ```zsh
@@ -119,9 +121,13 @@ Skeins:
   whose record changed last, else `main`.
 - `skein`: list skeins with their worktree count, running strands, and open Claude sessions.
 - `skein worktree <repo>`: add a worktree to the current skein; see [worktrees](#worktrees).
+- `skein worktree` or `skein worktree .`: add a worktree of the repo you're in, e.g. a clean clone
+  the prompt shows in yellow, and switch to the same place in it.  If the skein already has that
+  repo, just switch.
 - `skein status`: branch, dirty state and ahead/behind for each worktree.
-- `skein color [color]`: show or set the skein's color, 0-255 or a name such as `red` or
-  `bright-black` (the default).  `skein new --color` sets it at the start.
+- `skein color [color]`: show or set the skein's color: 0-255, or a name from
+  [colors](../.config/dotfiles/colors) such as `orange` or `bright-black` (the default).
+  `skein new --color` sets it at the start.  `nook color` does the same for the current nook.
 - `skein rename [old] <new>`: see [renaming](#renaming).
 - `skein done <name>`: put the skein away.  It refuses while a strand runs or a worktree is dirty
   or detached.  It records each worktree's clone and branch in `.skein/worktrees`, removes the
@@ -137,7 +143,9 @@ Strands:
 - `strand done [name]`: end the strand's session and drop its record.
 
 `skein` and `strand` are scripts: switching strands changes which tmux session you see, not the
-calling shell, and each session carries its own environment.
+calling shell, and each session carries its own environment.  The one exception, switching into a
+worktree, goes through the `skein` shell function: the script names the directory in a file the
+function passes as `SKEIN_CHDIR`, and the function `cs`es there.
 
 Completion offers subcommands and names: skeins for `skein`, archived skeins for `skein restore`,
 clones from PRJPATH for `skein worktree`, and for `strand` the current skein's strands plus
@@ -186,8 +194,8 @@ computes the fields from the path alone, with no git fork, and starship shows th
 `env_var` modules.
 
 The tmux status bar lists all the skein's strands on the left: the current one on the skein's
-color, other running ones plain, ones not running in gray.  `{skein}` sits on that color at the far
-right, after the nook.  `skein` renders the list into each strand's `@strand_bar` session option
+color, other running ones plain, ones not running in gray.  The skein's name sits on that color at
+the far right, after the nook.  `skein` renders the list into each strand's `@strand_bar` session option
 whenever strands start, end, or get renamed or recolored; tmux's `session-closed` hook calls
 `skein tmux-refresh` for sessions that end on their own.
 
@@ -200,10 +208,13 @@ claude/<id>/
   dir        where it runs, relative to the skein
   name       its name when it started
   open       present while it runs, or since it was cut off
+  side       where it runs: `local`, or `SKEIN_SIDE`, e.g. `crag`
 ```
 
 A reboot fires no `SessionEnd`, so `open` means "running when the machine went down": what
-`strand` offers to resume, with `claude --resume <id>` in `dir`.  Resuming keeps the session id
+`strand` offers to resume, with `claude --resume <id>` in `dir`.  Each side has its own
+`~/.claude`, so a session from another side resumes through that side's command, e.g.
+`crag claude --resume <id>`.  Resuming keeps the session id
 (`--fork-session` is the exception), so the record carries over.
 
 ### Default names
@@ -211,7 +222,8 @@ A reboot fires no `SessionEnd`, so `open` means "running when the machine went d
 In a strand, the [claude](../.zsh/functions/claude) function names new sessions
 `<skein>/<strand>-<n>`, e.g. `fix-auth/main-2`, numbered from the strand's session count. Calls that
 name, resume, continue or print pass through unchanged. A later `/rename` shows in Claude but not in
-the record; resuming goes by id, so nothing breaks.
+the record; resuming goes by id, so nothing breaks.  `skein claude-name` prints the next name, for
+wrappers such as `crag claude`.
 
 ### Hook
 
@@ -219,15 +231,12 @@ the record; resuming goes by id, so nothing breaks.
 records.  Outside a strand it does nothing.  It prints nothing, since `SessionStart` output goes to
 Claude, and always exits 0.
 
-## Configuration
+## Crag
 
-Values crag will need to override:
-
-- **`SKEIN_ROOT`**, default `~/skein`.
-- **Which side ran a session.**  Each side has its own `~/.claude`, so a session must resume where
-  it ran.  The hook will need to record a side (`SKEIN_SIDE`, default `local`), and `strand` a
-  resume command per side.
-- **Relative paths** in session records and worktree links, since `~` differs between sides.
+[crag](https://github.com/michael-odell/zsh-wd-odell) mounts `~/skein` beside the other workspaces,
+at the same relative place, so worktree links work on both sides.  `crag claude` and `crag shell`
+pass `SKEIN`, `STRAND` and `SKEIN_DIR` (as the pod's path) into the pod with `SKEIN_SIDE=crag`, and
+`crag claude` names sessions with `skein claude-name`.
 
 ## Open questions
 

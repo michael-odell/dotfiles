@@ -201,14 +201,10 @@ export STARSHIP_CONFIG=$HOME/.config/dotfiles/starship.toml
 # every exec).  Must precede `starship init` so this runs before starship's precmd.
 (( EUID == 0 )) && export STARSHIP_ROOT_CHAR='#'
 _starship_nook() {
-    # $NOOK_COLOR is a 256-color index (`7`) or a basic name (`green`, see nooks.zsh).
-    local c=$NOOK_COLOR
-    case $c in
-        black) c=0 ;; red) c=1 ;; green) c=2 ;; yellow) c=3 ;;
-        blue) c=4 ;; magenta) c=5 ;; cyan) c=6 ;; white) c=7 ;;
-    esac
-    if [[ -n $NOOK && -n $c ]] ; then
-        export STARSHIP_NOOK=$'\e[30;48;5;'$c"m[$NOOK]"$'\e[0m'
+    # $NOOK_COLOR is a name or 256-color index for `color-lookup`, e.g. `green` (see nooks.zsh).
+    local -a reply
+    if [[ -n $NOOK ]] && color-lookup ${NOOK_COLOR:-7} ; then
+        export STARSHIP_NOOK=$'\e[38;5;'${reply[2]}';48;5;'${reply[1]}"m[$NOOK]"$'\e[0m'
     else
         unset STARSHIP_NOOK
     fi
@@ -229,8 +225,9 @@ _starship_location() {
         return
     fi
     local c=8 label=${SKEIN}
-    if [[ -r ${SKEIN_DIR:-}/.skein/color ]] ; then
-        c=$(<${SKEIN_DIR}/.skein/color)
+    local -a reply
+    if [[ -r ${SKEIN_DIR:-}/.skein/color ]] && color-lookup $(<${SKEIN_DIR}/.skein/color) ; then
+        c=${reply[1]}
     fi
     if [[ -n ${STRAND:-} && ${STRAND} != main ]] ; then
         label+="::${STRAND}"

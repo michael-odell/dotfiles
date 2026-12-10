@@ -33,8 +33,9 @@ if (( CURRENT == 2 )) ; then
     return
 fi
 
-local -a colors=( black red green yellow blue magenta cyan white
-    bright-{black,red,green,yellow,blue,magenta,cyan,white} )
+local -a reply colors
+color-lookup --names
+colors=( ${reply} )
 
 case ${words[2]} in
     new)
@@ -46,7 +47,7 @@ case ${words[2]} in
     color)
         (( CURRENT == 3 )) && compadd -a -- colors ;;
     worktree)
-        _arguments '--branch[branch name]:branch:' '--base[base ref]:ref:' '*:repo:_skein_repos' ;;
+        _arguments '--branch[branch name]:branch:' '--base[base ref]:ref:' '*:repo:{compadd -- .; _skein_repos}' ;;
     rename|done)
         (( CURRENT == 3 )) && compadd -a -- skeins ;;
     restore)
