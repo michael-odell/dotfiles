@@ -185,9 +185,11 @@ Outside a skein the prompt is as before: the path, then git info.  `_starship_lo
 computes the fields from the path alone, with no git fork, and starship shows them through
 `env_var` modules.
 
-The tmux status bar lists the skein's running strands on the left, the current one on the skein's
-color, and shows `{skein}` on that color at the far right, after the nook.  It reads the session
-options `@skein`, `@strand` and `@skein_style`, which renames and `skein color` keep current.
+The tmux status bar lists all the skein's strands on the left: the current one on the skein's
+color, other running ones plain, ones not running in gray.  `{skein}` sits on that color at the far
+right, after the nook.  `skein` renders the list into each strand's `@strand_bar` session option
+whenever strands start, end, or get renamed or recolored; tmux's `session-closed` hook calls
+`skein tmux-refresh` for sessions that end on their own.
 
 ## Claude sessions
 
