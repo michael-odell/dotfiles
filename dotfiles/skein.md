@@ -85,9 +85,18 @@ it creates one: in the recorded `dir`, or the current directory for a new strand
 to resume the strand's open Claude sessions, one window each.  So the same command starts a strand,
 switches to it, and brings it back after a reboot.
 
-New windows and panes open in the session's working directory, which `new-session -c` sets.  `cs`
-updates it with `tmux attach-session -c "$PWD"`, so later panes follow, and writes it to `dir`.
-That replaces `TMUX_PRJDIR` in `.zshrc` and [cs](.zsh/functions/cs).
+New windows and panes open in the strand's directory.  `cs` sets it in the session option
+`@strand_dir` and writes it to `dir`; the bindings read it, falling back to the session's working
+directory, which `new-session -c` sets:
+
+```tmux
+bind c   new-window      -c "#{?@strand_dir,#{@strand_dir},#{session_path}}"
+bind '"' split-window -v -c "#{?@strand_dir,#{@strand_dir},#{session_path}}"
+bind %   split-window -h -c "#{?@strand_dir,#{@strand_dir},#{session_path}}"
+```
+
+`attach-session -c` would change the working directory itself, but tmux refuses it from inside a
+pane.  This replaces `TMUX_PRJDIR` in `.zshrc` and [cs](.zsh/functions/cs).
 
 ## Commands
 
