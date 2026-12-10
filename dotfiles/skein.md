@@ -176,7 +176,7 @@ With `SKEIN` set, the prompt shows where you are as fields instead of a full pat
 - **`{skein}`:** always shown in a skein, with `::strand` added off the `main` strand.  The braces
   are bold, in the skein's color.
 - **`[owner/repo <git info>]`:** in a repo, with the usual branch and status inside.  The bold
-  brackets are green in this skein's worktree, red in another skein's (named, as
+  brackets are blue in this skein's worktree, red in another skein's (named, as
   `other:acme/app`), and yellow in anything else, such as a clean clone.
 - **The path:** in the directory color, relative to the repo, else to the skein, else from `~`.
   `.` stands for the repo's or skein's top.
@@ -185,9 +185,9 @@ Outside a skein the prompt is as before: the path, then git info.  `_starship_lo
 computes the fields from the path alone, with no git fork, and starship shows them through
 `env_var` modules.
 
-The tmux status bar shows `{skein::strand}` on the skein's color, like the nook's label.  It reads
-the session options `@skein`, `@strand` and `@skein_style`, which renames and `skein color` keep
-current.
+The tmux status bar lists the skein's running strands on the left, the current one on the skein's
+color, and shows `{skein}` on that color at the far right, after the nook.  It reads the session
+options `@skein`, `@strand` and `@skein_style`, which renames and `skein color` keep current.
 
 ## Claude sessions
 

@@ -69,10 +69,11 @@ plugins-load
 autoload -Uz compinit
 autoload -U +X bashcompinit && bashcompinit
 # Only once a day for the full check -- otherwise use the dump as is.  `(N.mh+24)` matches the dump if it
-# was modified more than 24 hours ago.
+# was modified more than 24 hours ago.  A change to ~/.zsh/functions, such as a new `_command`, also
+# forces the check, so new completions register.
 () {
     local stale=( ~/.cache/zcompdump(N.mh+24) )
-    if (( ${#stale} )) || [[ ! -e ~/.cache/zcompdump ]] ; then
+    if (( ${#stale} )) || [[ ! -e ~/.cache/zcompdump || ~/.zsh/functions -nt ~/.cache/zcompdump ]] ; then
         compinit -d ~/.cache/zcompdump
         touch ~/.cache/zcompdump
     else
@@ -216,7 +217,7 @@ precmd_functions+=(_starship_nook)
 
 # Where you are, as fields for starship.  Outside a skein: the path, as `STARSHIP_DIR`, before the
 # git info.  In one: `{skein}`, or `{skein::strand}` off the `main` strand, braces in the skein's
-# color; in a repo, `[owner/repo <git info>]` with brackets green for this skein's worktree, red for
+# color; in a repo, `[owner/repo <git info>]` with brackets blue for this skein's worktree, red for
 # another skein's, yellow for anything else; then the path within the repo, else within the skein
 # (`.` at its top), else from ~.  `!` marks a read-only directory.
 _starship_location() {
@@ -247,7 +248,7 @@ _starship_location() {
         local -a parts=( ${(s:/:)${top#${root}/}} )
         if [[ ${top} == ${root}/* && ${#parts} == 3 ]] ; then
             if [[ ${parts[1]} == ${skein:t} ]] ; then
-                color=32
+                color=34
             else
                 color=31 name=${parts[1]}:${name}
             fi
