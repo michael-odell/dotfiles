@@ -62,24 +62,24 @@ directories under it with a `.git` file, each of which names its clone.
 
 ## Worktrees
 
-`skein worktree [--branch B] [--base REF] <repo>` takes `pt-helm` or `cban-ops/pt-helm`, finds the
+`skein worktree [--branch B | --base REF] <repo>` takes `pt-helm` or `cban-ops/pt-helm`, finds the
 clone through PRJPATH the way `cs` does, then:
 
 ```zsh
-git -C ~/wd/cban-ops/pt-helm fetch origin
-git -C ~/wd/cban-ops/pt-helm worktree add --relative-paths \
-    -b fix-auth ~/skein/fix-auth/cban-ops/pt-helm origin/HEAD
+git -C ~/wd/cban-ops/pt-helm worktree add --relative-paths --detach \
+    ~/skein/fix-auth/cban-ops/pt-helm origin/HEAD
 git -C ~/wd/cban-ops/pt-helm worktree lock --reason skein ~/skein/fix-auth/cban-ops/pt-helm
 ```
 
+- **No fetch, no new branch.**  The worktree starts detached at the default branch of `upstream`
+  if the clone has that remote (fork workflow), else of `origin`, as the clone last fetched it.
+  Fetching and branching are yours to do with git.  `--base` starts it elsewhere; `--branch`
+  checks out an existing branch.
+- **Branches aren't tracked.**  Git knows each worktree's branch; `skein status` shows them, and
+  `skein done` and `strand done` print them as a reminder.  Squash merges leave no trace in a
+  branch's history, so only the pull request knows when a branch is finished.
 - **Repo name.**  A bare name that matches clones under more than one owner is an error naming the
   matches.
-- **Branch** defaults to the skein's name.  `--branch` picks another, for repos with naming rules.
-  If the branch already exists, it's checked out rather than created.  To rename later, use git
-  (`git branch --move`); the skein tracks nothing that would go stale.
-- **Base** defaults to the default branch of `upstream` if the clone has that remote (fork
-  workflow), else of `origin`, freshly fetched.  Where branches get pushed is the clone's own
-  configuration.
 - **Relative paths** (git 2.48+) keep clone and worktree linked wherever `~` is, as long as
   `~/skein` and the PRJPATH roots keep their relative layout.
 - **The lock** stops `git worktree prune` and `git gc` in the clone from deleting the worktree's
@@ -126,12 +126,13 @@ Skeins:
   repo, just switch.
 - `skein status`: branch, dirty state and ahead/behind for each worktree.
 - `skein color [color]`: show or set the skein's color: 0-255, or a name from
-  [colors](../.config/dotfiles/colors) such as `orange` or `bright-black` (the default).
+  [colors](../.config/dotfiles/colors) such as `orange`, `light-blue` or `slate` (the default).
   `skein new --color` sets it at the start.  `nook color` does the same for the current nook.
 - `skein rename [old] <new>`: see [renaming](#renaming).
-- `skein done <name>`: put the skein away.  It refuses while a strand runs or a worktree is dirty
-  or detached.  It records each worktree's clone and branch in `.skein/worktrees`, removes the
-  worktrees, and moves the skein to `~/skein/.archive/`.  Branches stay in the clones.
+- `skein done <name>`: put the skein away.  It refuses while a strand runs or a worktree is dirty.
+  It prints each worktree's branch and state, records its clone and branch (or commit, when
+  detached) in `.skein/worktrees`, removes the worktrees, and moves the skein to
+  `~/skein/.archive/`.  Branches stay in the clones.
 - `skein restore <name>`: the reverse.  It moves the skein back and recreates its worktrees from
   `.skein/worktrees`.
 
@@ -140,7 +141,8 @@ Strands:
 - `strand <name>`: see [strands](#strands).  Outside a skein, name it as `<skein>/<name>`.
 - `strand`: list the current skein's strands, running or not, with their open Claude sessions.
 - `strand rename [old] <new>`: see [renaming](#renaming).
-- `strand done [name]`: end the strand's session and drop its record.
+- `strand done [name]`: end the strand's session and drop its record, printing the skein's
+  worktree branches as a reminder.
 
 `skein` and `strand` are scripts: switching strands changes which tmux session you see, not the
 calling shell, and each session carries its own environment.  The one exception, switching into a

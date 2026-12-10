@@ -20,9 +20,10 @@ skein                                list skeins
 skein <name>                         switch to a skein's most recent strand
 skein new [--nook N] [--color C] [-d] <name> [repo...]
                                      create a skein, its worktrees, and its strand `main`
-skein worktree [--branch B] [--base REF] [repo]
-                                     add a worktree of <repo> (name or owner/name) to this skein;
-                                     with no repo or `.`, of the repo here, and switch into it
+skein worktree [--branch B | --base REF] [repo]
+                                     add a worktree of <repo> (name or owner/name) to this skein,
+                                     detached at the remote's default branch, or on existing branch
+                                     B; with no repo or `.`, of the repo here, and switch into it
 skein status                         branch and state of each worktree in this skein
 skein color [color]                  show or set this skein's color: 0-255 or a name from
                                      ~/.config/dotfiles/colors, e.g. orange
@@ -93,42 +94,44 @@ find-clone() {
     print -r -- ${found[1]}
 }
 
-# Add a worktree of repo $2 to skein $1, on branch $3 (default: the skein's name) from base $4
-# (default: the default branch of `upstream`, else `origin`).
-# Add a worktree of clone $2 to skein $1, on branch $3 (default: the skein's name) from base $4
-# (default: the default branch of `upstream`, else `origin`).
+# Add a worktree of clone $2 to skein $1: on existing branch $3, else detached at $4, else detached at
+# the default branch of `upstream` (or `origin`) as the clone last fetched it.  No fetch, and no new
+# branch: those are yours to make with git.
 add-worktree() {
-    local skein=$1 clone=$2 branch=${3:-$1} base=${4:-}
+    local skein=$1 clone=$2 branch=${3:-} base=${4:-}
     local name=${clone:h:t}/${clone:t}
     local dest=$root/$skein/$name
 
     [[ ! -e $dest ]] || die "$name is already in $skein"
 
-    if [[ -z $base ]] ; then
-        local remote=origin
+    if [[ -n $branch ]] ; then
+        git -C $clone show-ref --quiet --verify refs/heads/$branch \
+            || die "$name has no branch $branch; create it with git, or omit --branch"
+    elif [[ -z $base ]] ; then
+        local remote=origin ref
         if git -C $clone remote get-url upstream &>/dev/null ; then
             remote=upstream
         fi
-        git -C $clone fetch --quiet $remote
-        if ! git -C $clone rev-parse --quiet --verify refs/remotes/$remote/HEAD >/dev/null ; then
-            git -C $clone remote set-head $remote --auto >/dev/null
-        fi
-        base=$remote/HEAD
+        for ref in $remote/HEAD $remote/main $remote/master ; do
+            if git -C $clone rev-parse --quiet --verify refs/remotes/$ref >/dev/null ; then
+                base=$ref
+                break
+            fi
+        done
+        [[ -n $base ]] || die "$name has no recorded default branch for $remote; pass --base"
     fi
 
     mkdir -p ${dest:h}
-    if git -C $clone show-ref --quiet --verify refs/heads/$branch ; then
+    if [[ -n $branch ]] ; then
         git -C $clone worktree add --quiet --relative-paths $dest $branch
     else
-        # --no-track: the branch's upstream is its own, once pushed, not the base it came from.
-        git -C $clone worktree add --quiet --relative-paths --no-track -b $branch $dest $base
+        git -C $clone worktree add --quiet --relative-paths --detach $dest $base
     fi
     # The lock keeps the clone from pruning the worktree when it can't see it.
     git -C $clone worktree lock --reason skein $dest
-    print -r -- "$name: $branch"
+    print -r -- "$name: ${branch:-detached at $base}"
 }
 
-# A 256-color index for $1: 0-255, or a name as `nook` takes them, e.g. `red`, `bright-black`.
 # Check that $1 is a color `color-lookup` knows: a name from the table, or 0-255.
 check-color() {
     if ! color-lookup $1 ; then
@@ -137,21 +140,19 @@ check-color() {
     fi
 }
 
-# Skein $1's color index; bright black unless set.
-# Skein $1's color, as set; bright black unless set.
+# Skein $1's color, as set; slate unless set.
 skein-color() {
     local f=$root/$1/.skein/color
     if [[ -r $f ]] ; then
         print -r -- $(<$f)
     else
-        print -r -- bright-black
+        print -r -- slate
     fi
 }
 
-# The tmux style for skein $1's status bar label: its color behind, text that reads on it.
 # The tmux style for skein $1's status bar labels: its color behind, the table's text color on it.
 skein-style() {
-    color-lookup $(skein-color $1) || color-lookup bright-black
+    color-lookup $(skein-color $1) || color-lookup slate
     print -r -- "bg=colour${reply[1]},fg=colour${reply[2]},bold"
 }
 
@@ -219,7 +220,7 @@ cmd-new() {
         print -r -- ${color[-1]} >$root/$name/.skein/color
     fi
     for r ; do
-        add-worktree $name $(find-clone $r)
+        add-worktree $name $(find-clone $r) '' ''
     done
     strand-open $name main ${detach[1]:-}
 }
@@ -246,7 +247,8 @@ cmd-switch() {
 cmd-worktree() {
     local -a branch base
     zparseopts -D -E -F -- -branch:=branch b:=branch -base:=base || exit 1
-    (( $# <= 1 )) || die "usage: skein worktree [--branch B] [--base REF] [repo]"
+    (( $# <= 1 )) || die "usage: skein worktree [--branch B | --base REF] [repo]"
+    (( ! ${#branch} || ! ${#base} )) || die "--branch and --base don't mix"
     local skein
     skein=$(current)
     if [[ ${1:-.} != . ]] ; then
@@ -287,19 +289,32 @@ chdir-to() {
 }
 
 cmd-status() {
-    local skein wt line
+    local skein
     skein=$(current)
-    for wt in ${(f)"$(worktrees-of $skein)"} ; do
-        local branch='' ab='' dirty=0
+    worktree-summary $skein
+}
+
+# One line per worktree of skein $1: its branch (or detached commit), ahead/behind its upstream, and
+# uncommitted changes.
+worktree-summary() {
+    local wt line
+    for wt in ${(f)"$(worktrees-of $1)"} ; do
+        local branch='' oid='' ab='' dirty=0
         for line in ${(f)"$(git -C $wt status --porcelain=v2 --branch)"} ; do
             case $line in
+                '# branch.oid '*)  oid=${line#\# branch.oid } ;;
                 '# branch.head '*) branch=${line#\# branch.head } ;;
                 '# branch.ab '*)   ab=${line#\# branch.ab } ;;
                 '#'*)              ;;
                 *)                 (( ++dirty )) ;;
             esac
         done
-        printf '%-32s %-32s %-10s %s\n' "${wt#$root/$skein/}" "$branch" "${ab:-unpushed}" \
+        if [[ $branch == '(detached)' ]] ; then
+            branch="(detached at ${oid[1,8]})"
+        elif [[ -z $ab ]] ; then
+            ab='no upstream'
+        fi
+        printf '%-32s %-32s %-12s %s\n' "${wt#$root/$1/}" "$branch" "$ab" \
             "$( (( dirty )) && print "$dirty changed" )"
     done
 }
@@ -379,17 +394,19 @@ cmd-done() {
     local wt
     for wt in $wts ; do
         [[ -z $(git -C $wt status --porcelain) ]] || die "${wt#$d/} has uncommitted changes"
-        [[ -n $(git -C $wt branch --show-current) ]] || die "${wt#$d/} has a detached HEAD"
     done
+    worktree-summary $name
 
-    # Record each worktree's clone (relative to ~ when inside it) and branch, for `skein restore`.
-    local clone
+    # Record each worktree's clone (relative to ~ when inside it) and branch, or `@<commit>` when
+    # detached, for `skein restore`.
+    local clone at
     : >$d/.skein/worktrees
     for wt in $wts ; do
         clone=$(git -C $wt rev-parse --path-format=absolute --git-common-dir)
         clone=${clone:h}
-        print -r -- "${wt#$d/}"$'\t'"${clone#$HOME/}"$'\t'"$(git -C $wt branch --show-current)" \
-            >>$d/.skein/worktrees
+        at=$(git -C $wt branch --show-current)
+        [[ -n $at ]] || at=@$(git -C $wt rev-parse HEAD)
+        print -r -- "${wt#$d/}"$'\t'"${clone#$HOME/}"$'\t'"$at" >>$d/.skein/worktrees
         git -C $clone worktree unlock $wt
         git -C $clone worktree remove $wt
     done
@@ -416,9 +433,17 @@ cmd-restore() {
     while IFS=$'\t' read -r wt clone branch ; do
         [[ $clone == /* ]] || clone=$HOME/$clone
         mkdir -p ${${:-$d/$wt}:h}
-        if git -C $clone worktree add --quiet --relative-paths $d/$wt $branch ; then
+        local -a at=( $branch )
+        if [[ $branch == @* ]] ; then
+            at=( --detach ${branch#@} )
+        fi
+        if git -C $clone worktree add --quiet --relative-paths $d/$wt $at ; then
             git -C $clone worktree lock --reason skein $d/$wt
-            print -r -- "$wt: $branch"
+            if [[ $branch == @* ]] ; then
+                print -r -- "$wt: detached at ${branch[2,9]}"
+            else
+                print -r -- "$wt: $branch"
+            fi
         else
             print -ru2 -- "${prog}: couldn't restore $wt on $branch"
         fi
@@ -578,6 +603,8 @@ strand-done() {
     done
     rm -r -- $dir/$strand
     strand-bar $skein
+    # A reminder of where the skein's work stands; strands aren't tied to particular worktrees.
+    worktree-summary $skein
 
     # Last: this may be the session running us.
     if tmux has-session -t "=$skein/$strand" 2>/dev/null ; then
