@@ -193,11 +193,11 @@ Outside a skein the prompt is as before: the path, then git info.  `_starship_lo
 computes the fields from the path alone, with no git fork, and starship shows them through
 `env_var` modules.
 
-The tmux status bar lists all the skein's strands on the left: the current one on the skein's
-color, other running ones plain, ones not running in gray.  The skein's name sits on that color at
-the far right, after the nook.  `skein` renders the list into each strand's `@strand_bar` session option
-whenever strands start, end, or get renamed or recolored; tmux's `session-closed` hook calls
-`skein tmux-refresh` for sessions that end on their own.
+The tmux status bar lists all the skein's strands on the left: the current one on the skein's color,
+other running ones plain, ones not running in gray. The skein's name sits on that color at the far
+right, after the nook. `skein` renders the list into each strand's `@strand_bar` session option
+whenever strands start, end, or get renamed or recolored; tmux's `session-closed` hook calls `skein
+tmux-refresh` for sessions that end on their own.
 
 ## Claude sessions
 
@@ -233,7 +233,7 @@ Claude, and always exits 0.
 
 ## Crag
 
-[crag](https://github.com/michael-odell/zsh-wd-odell) mounts `~/skein` beside the other workspaces,
+Crag, in zsh-wd-odell, mounts `~/skein` beside the other workspaces,
 at the same relative place, so worktree links work on both sides.  `crag claude` and `crag shell`
 pass `SKEIN`, `STRAND` and `SKEIN_DIR` (as the pod's path) into the pod with `SKEIN_SIDE=crag`, and
 `crag claude` names sessions with `skein claude-name`.
