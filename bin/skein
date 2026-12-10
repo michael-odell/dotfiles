@@ -7,7 +7,7 @@ setopt ERR_EXIT NO_UNSET PIPE_FAIL EXTENDED_GLOB
 root=${SKEIN_ROOT:-$HOME/skein}
 prog=skein
 # Names that can't be skeins or strands, because the commands take them as subcommands.
-reserved=(new worktree status rename done restore list strand claude-hook help)
+reserved=(new worktree status color rename done restore list strand claude-hook help)
 
 die() {
     print -ru2 -- "${prog}: $*"
@@ -18,11 +18,12 @@ usage() {
     cat <<'EOF'
 skein                                list skeins
 skein <name>                         switch to a skein's most recent strand
-skein new [--nook N] [-d] <name> [repo...]
+skein new [--nook N] [--color C] [-d] <name> [repo...]
                                      create a skein, its worktrees, and its strand `main`
 skein worktree [--branch B] [--base REF] <repo>
                                      add a worktree of <repo> (name or owner/name) to this skein
 skein status                         branch and state of each worktree in this skein
+skein color [color]                  show or set this skein's color: 0-255 or a name like red
 skein rename [old] <new>             rename a skein
 skein done <name>                    remove a skein's worktrees and archive it
 skein restore <name>                 bring an archived skein back
@@ -124,6 +125,40 @@ add-worktree() {
     print -r -- "$name: $branch"
 }
 
+# A 256-color index for $1: 0-255, or a name as `nook` takes them, e.g. `red`, `bright-black`.
+color-index() {
+    local -A names=( black 0 red 1 green 2 yellow 3 blue 4 magenta 5 cyan 6 white 7
+                     bright-black 8 bright-red 9 bright-green 10 bright-yellow 11 bright-blue 12
+                     bright-magenta 13 bright-cyan 14 bright-white 15 )
+    if [[ -n ${names[$1]:-} ]] ; then
+        print -r -- ${names[$1]}
+    elif [[ $1 == <0-255> ]] ; then
+        print -r -- $1
+    else
+        die "colors are 0-255, black, red, green, yellow, blue, magenta, cyan, white, or bright-<one of those>"
+    fi
+}
+
+# Skein $1's color index; bright black unless set.
+skein-color() {
+    local f=$root/$1/.skein/color
+    if [[ -r $f ]] ; then
+        print -r -- $(<$f)
+    else
+        print -r -- 8
+    fi
+}
+
+# The tmux style for skein $1's status bar label: its color behind, text that reads on it.
+skein-style() {
+    local c fg=0
+    c=$(skein-color $1)
+    if (( c == 0 || c == 1 || c == 4 || c == 5 || c == 8 || (c >= 16 && c <= 21) || (c >= 232 && c <= 243) )) ; then
+        fg=15
+    fi
+    print -r -- "bg=colour$c,fg=colour$fg,bold"
+}
+
 #---------------------------------------------------------------------------------------------------
 # Skeins
 #---------------------------------------------------------------------------------------------------
@@ -141,9 +176,9 @@ cmd-list() {
 }
 
 cmd-new() {
-    local -a nook detach
-    zparseopts -D -E -F -- -nook:=nook d=detach || exit 1
-    (( $# >= 1 )) || die "usage: skein new [--nook N] [-d] <name> [repo...]"
+    local -a nook color detach
+    zparseopts -D -E -F -- -nook:=nook -color:=color d=detach || exit 1
+    (( $# >= 1 )) || die "usage: skein new [--nook N] [--color C] [-d] <name> [repo...]"
     local name=$1
     shift
     valid-name skein $name
@@ -157,6 +192,9 @@ cmd-new() {
     mkdir -p $root/$name/.skein/strands
     if (( ${#nook} )) ; then
         print -r -- ${nook[-1]} >$root/$name/.skein/nook
+    fi
+    if (( ${#color} )) ; then
+        color-index ${color[-1]} >$root/$name/.skein/color
     fi
     for r ; do
         add-worktree $name $r
@@ -207,6 +245,22 @@ cmd-status() {
         done
         printf '%-32s %-32s %-10s %s\n' "${wt#$root/$skein/}" "$branch" "${ab:-unpushed}" \
             "$( (( dirty )) && print "$dirty changed" )"
+    done
+}
+
+cmd-color() {
+    (( $# <= 1 )) || die "usage: skein color [color]"
+    local skein
+    skein=$(current)
+    if (( $# == 0 )) ; then
+        skein-color $skein
+        return
+    fi
+    color-index $1 >$root/$skein/.skein/color
+    local s style
+    style=$(skein-style $skein)
+    for s in ${(f)"$(sessions-of $skein)"} ; do
+        tmux set-option -t "=$s:" @skein_style $style
     done
 }
 
@@ -346,6 +400,7 @@ strand-open() {
         tmux new-session -d -s $sess -c $dir $env
         tmux set-option -t "=$sess:" @strand_dir $dir
         # For the status bar.
+        tmux set-option -t "=$sess:" @skein_style $(skein-style $skein)
         tmux set-option -t "=$sess:" @skein $skein
         tmux set-option -t "=$sess:" @strand $strand
         resume-claude $skein $strand
@@ -525,6 +580,7 @@ case ${1:-} in
     new)            shift; cmd-new "$@" ;;
     worktree)       shift; cmd-worktree "$@" ;;
     status)         shift; cmd-status "$@" ;;
+    color)          shift; cmd-color "$@" ;;
     rename)         shift; cmd-rename "$@" ;;
     done)           shift; cmd-done "$@" ;;
     restore)        shift; cmd-restore "$@" ;;

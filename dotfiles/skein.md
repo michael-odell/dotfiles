@@ -32,6 +32,7 @@ branches don't get lost.  Skein only borrows clones from it, and the two stay se
   <owner>/<repo>/                  worktree of a clean clone found through PRJPATH
   .skein/
     nook                           optional: the nook strands start in
+    color                          optional: the skein's color, a 256-color index
     worktrees                      written by `skein done`: each clone and branch, for restore
     strands/<strand>/
       dir                          where the strand starts, relative to the skein
@@ -119,6 +120,8 @@ Skeins:
 - `skein`: list skeins with their worktree count, running strands, and open Claude sessions.
 - `skein worktree <repo>`: add a worktree to the current skein; see [worktrees](#worktrees).
 - `skein status`: branch, dirty state and ahead/behind for each worktree.
+- `skein color [color]`: show or set the skein's color, 0-255 or a name such as `red` or
+  `bright-black` (the default).  `skein new --color` sets it at the start.
 - `skein rename [old] <new>`: see [renaming](#renaming).
 - `skein done <name>`: put the skein away.  It refuses while a strand runs or a worktree is dirty
   or detached.  It records each worktree's clone and branch in `.skein/worktrees`, removes the
@@ -167,20 +170,24 @@ isn't in the skein falls through to its clean clone, which [the prompt](#prompt)
 With `SKEIN` set, the prompt shows where you are as fields instead of a full path:
 
 ```
-{fix-auth} [acme/app  fix-auth !2] charts/x
+{fix-auth::review} [acme/app  fix-auth !2] charts/x
 ```
 
-- **`{skein}`:** always shown in a skein, braces dimmed.
-- **`[owner/repo <git info>]`:** in a repo, with the usual branch and status inside.  The brackets
-  are green in this skein's worktree, red in another skein's (named, as `other:acme/app`), and
-  yellow in anything else, such as a clean clone.
+- **`{skein}`:** always shown in a skein, with `::strand` added off the `main` strand.  The braces
+  are bold, in the skein's color.
+- **`[owner/repo <git info>]`:** in a repo, with the usual branch and status inside.  The bold
+  brackets are green in this skein's worktree, red in another skein's (named, as
+  `other:acme/app`), and yellow in anything else, such as a clean clone.
 - **The path:** in the directory color, relative to the repo, else to the skein, else from `~`.
+  `.` stands for the repo's or skein's top.
 
 Outside a skein the prompt is as before: the path, then git info.  `_starship_location` in `.zshrc`
 computes the fields from the path alone, with no git fork, and starship shows them through
 `env_var` modules.
 
-The tmux status bar shows `{skein} strand`, from the session options `@skein` and `@strand`.
+The tmux status bar shows `{skein::strand}` on the skein's color, like the nook's label.  It reads
+the session options `@skein`, `@strand` and `@skein_style`, which renames and `skein color` keep
+current.
 
 ## Claude sessions
 

@@ -8,6 +8,7 @@ subcommands=(
     'new:create a skein'
     'worktree:add a worktree of a repo'
     'status:branch and state of each worktree'
+    'color:show or set the skein color'
     'rename:rename a skein'
     'done:remove worktrees and archive'
     'restore:bring an archived skein back'
@@ -32,9 +33,18 @@ if (( CURRENT == 2 )) ; then
     return
 fi
 
+local -a colors=( black red green yellow blue magenta cyan white
+    bright-{black,red,green,yellow,blue,magenta,cyan,white} )
+
 case ${words[2]} in
     new)
-        (( CURRENT > 3 )) && _skein_repos ;;
+        if [[ ${words[CURRENT-1]} == --color ]] ; then
+            compadd -a -- colors
+        elif (( CURRENT > 3 )) ; then
+            _skein_repos
+        fi ;;
+    color)
+        (( CURRENT == 3 )) && compadd -a -- colors ;;
     worktree)
         _arguments '--branch[branch name]:branch:' '--base[base ref]:ref:' '*:repo:_skein_repos' ;;
     rename|done)

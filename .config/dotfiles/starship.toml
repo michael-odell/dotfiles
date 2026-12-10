@@ -125,12 +125,12 @@ error_symbol = "[ > ](bold cyan bg:0)"
 format = "$env_value[ ](bg:0)"
 
 # Location fields, built by `_starship_location` in ~/.zshrc.  Outside a skein, only STARSHIP_DIR.  In
-# one: `{skein} [owner/repo <git info>] path`, the brackets' color set in the value.
+# one: `{skein} [owner/repo <git info>] path`, the braces' and brackets' colors set in the values.
 [env_var.STARSHIP_DIR]
 format = "[$env_value](blue bg:0)[ ](bg:0)"
 
 [env_var.STARSHIP_SKEIN]
-format = "[{](bright-black bg:0)[$env_value](bright-white bg:0)[}](bright-black bg:0)[ ](bg:0)"
+format = "[$env_value](bg:0)[ ](bg:0)"
 
 [env_var.STARSHIP_REPO]
 format = "[$env_value](bg:0)"
