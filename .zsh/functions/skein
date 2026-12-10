@@ -1,15 +1,25 @@
 skein() {
-    # Run [bin/skein](../../bin/skein), then change to a directory it names: `skein worktree` with no
-    # repo switches into the new worktree.  A function, because a script can't change this shell's
-    # directory.
-    local chdir rc
+    # Run [bin/skein](../../bin/skein), then act on what it asks of this shell, which a script can't
+    # change: export the variables it writes to SKEIN_EXPORT (`skein new` turning this tmux session
+    # into a strand), and change to the directory it writes to SKEIN_CHDIR (`skein worktree` with no
+    # repo switching into the new worktree).
+    local chdir export line rc
     chdir=$(mktemp "${TMPDIR:-/tmp}/skein.XXXXXX") || return
-    SKEIN_CHDIR=${chdir} command skein "$@"
+    export=$(mktemp "${TMPDIR:-/tmp}/skein.XXXXXX") || { rm -f ${chdir}; return 1 }
+    SKEIN_CHDIR=${chdir} SKEIN_EXPORT=${export} command skein "$@"
     rc=$?
+    if [[ -s ${export} ]] ; then
+        for line in ${(f)"$(<${export})"} ; do
+            export "${line}"
+        done
+        if [[ -n ${NOOK:-} ]] ; then
+            nook "${NOOK}"
+        fi
+    fi
     if [[ -s ${chdir} ]] ; then
         cs "$(<${chdir})"
     fi
-    rm -f ${chdir}
+    rm -f ${chdir} ${export}
     return ${rc}
 }
 # vim: set ft=zsh:

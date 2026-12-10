@@ -9,12 +9,15 @@ if [[ -z $skein && ${PWD:A} == ${root:A}/[^.]* ]] ; then
     skein=${${PWD:A}#${root:A}/}
     skein=${skein%%/*}
 fi
-[[ -n $skein ]] && here=( $root/$skein/.skein/strands/*(/N:t) )
 
-# Every strand as `<skein>/<strand>`.
-local p
+# Strands as `name:description` for _describe: the current skein's bare, and every skein's as
+# `<skein>/<strand>`.
+local p d
 for p in $root/*/.skein/strands/*(/N) ; do
-    everywhere+=( ${p:h:h:h:t}/${p:t} )
+    d=
+    [[ -r $p/description ]] && d=$(<$p/description)
+    everywhere+=( "${p:h:h:h:t}/${p:t}:${d}" )
+    [[ ${p:h:h:h:t} == $skein ]] && here+=( "${p:t}:${d}" )
 done
 
 subcommands=(
@@ -23,16 +26,14 @@ subcommands=(
     'list:list strands'
 )
 
-if (( CURRENT == 2 )) ; then
-    _describe -t subcommands 'subcommand' subcommands
-    compadd -a -- here everywhere
-    return
-fi
-
-case ${words[2]} in
+local -a args=( ${words[2,CURRENT-1]} )
+args=( ${args:#-d} )
+case ${args[1]:-} in
+    '')
+        (( CURRENT == 2 )) && _describe -t subcommands 'subcommand' subcommands
+        _describe -t strands 'strand' here
+        _describe -t all-strands 'strand in any skein' everywhere ;;
     rename|done)
-        (( CURRENT == 3 )) && compadd -a -- here ;;
-    -d)
-        compadd -a -- here everywhere ;;
+        (( ${#args} == 1 )) && _describe -t strands 'strand' here ;;
 esac
 # vim: set ft=zsh:

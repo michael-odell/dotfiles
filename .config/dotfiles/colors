@@ -4,7 +4,8 @@
 # The eight base colors are the terminal theme's (ANSI 0-7).  Their light-* versions sit between
 # each color and white, from xterm's fixed 256-color palette, so they stand apart even where the
 # theme's own bright colors barely differ.  `slate` is the theme's bright black (8), the skein
-# default.  Other 16-255 entries fill what the theme lacks: orange, and dark-* shades.
+# default; its light-* and dark-* are fixed blue-grays near selenized's.  Other 16-255 entries fill
+# what the theme lacks: orange, violet, pink and gray, and dark-* shades.
 #
 # name            color  text
 black             0      15
@@ -24,7 +25,10 @@ light-magenta     219    0
 light-cyan        159    0
 light-white       255    0
 slate             8      15
+light-slate       109    0
+dark-slate        23     15
 orange            208    0
+light-orange      215    0
 dark-orange       166    15
 dark-red          88     15
 dark-green        22     15
@@ -33,6 +37,11 @@ dark-blue         25     15
 dark-magenta      90     15
 dark-cyan         30     15
 violet            98     15
+light-violet      183    0
+dark-violet       55     15
 pink              211    0
+light-pink        218    0
+dark-pink         168    15
 gray              244    0
+light-gray        250    0
 dark-gray         238    15

@@ -1,10 +1,11 @@
 claude() {
-    # In a [skein](../../dotfiles/skein.md) strand, name new sessions `<skein>/<strand>-<n>`, e.g.
-    # `fix-auth/main-2`, unless the call names, resumes, or prints.  The hook records the name.
-    if [[ -n ${STRAND:-} && -d ${SKEIN_DIR:-}/.skein/strands/${STRAND} ]] \
-            && (( ! ${argv[(I)(-n|--name|-r|--resume|-c|--continue|-p|--print)(|=*)]} )) ; then
-        local -a sessions=( ${SKEIN_DIR}/.skein/strands/${STRAND}/claude/*(/N) )
-        local name="${SKEIN}/${STRAND}-$(( ${#sessions} + 1 ))"
+    # In a [skein](../../dotfiles/skein.md) strand, name new sessions with `skein claude-name`, e.g.
+    # `fix-auth/main-2: Rotate the signing key`, unless the call names, resumes, or prints.  The hook
+    # records the name.
+    local name
+    if [[ -n ${STRAND:-} ]] \
+            && (( ! ${argv[(I)(-n|--name|-r|--resume|-c|--continue|-p|--print)(|=*)]} )) \
+            && name=$(command skein claude-name 2>/dev/null) ; then
         SKEIN_CLAUDE_NAME=${name} command claude --name "${name}" "$@"
     else
         command claude "$@"

@@ -5,8 +5,6 @@ dashboards in a third.  It holds a git worktree per repo, and any number of **st
 sessions working on it, each with its own terminals and Claude sessions.  Work rarely lines up with
 repos, so strands don't either; a strand can move among the skein's worktrees freely.
 
-Crag support comes later; [configuration](#configuration) lists what it will need.
-
 ## Files
 
 - [bin/skein](../bin/skein): every command; [bin/strand](../bin/strand) runs `skein strand`.
@@ -38,6 +36,7 @@ branches don't get lost.  Skein only borrows clones from it, and the two stay se
     worktrees                      written by `skein done`: each clone and branch, for restore
     strands/<strand>/
       dir                          where the strand starts, relative to the skein
+      description                  optional: what the strand is for
       claude/<id>/                 one Claude session; see Claude sessions
 ~/skein/.archive/<skein>/          skeins put away by `skein done`
 ```
@@ -98,6 +97,10 @@ skein, else the skein's root.  Then it offers to resume the strand's open Claude
 window each.  So the same command starts a strand, switches to it, and brings it back after a
 reboot.  `-d` starts it without switching.
 
+`strand <name> <description>` does the same and sets the strand's description, replacing any
+earlier one: `strand alpha 'How much cardinality does the alpha feature add?'`.  The description
+shows in `strand` listings, completion and [Claude session names](#default-names).
+
 New windows and panes open in the strand's directory.  `cs` sets it in the session option
 `@strand_dir` and writes it to `dir`; the bindings read it, falling back to the session's working
 directory, which `new-session -c` sets:
@@ -115,8 +118,10 @@ pane.  This replaces `TMUX_PRJDIR` in `.zshrc` and [cs](../.zsh/functions/cs).
 
 Skeins:
 
-- `skein new [--nook N] [-d] <name> [repo...]`: create the skein and its worktrees, then its first
-  strand, `main`.  It checks every repo before creating anything.
+- `skein new [--nook N] [--color C] [-d] <name> [repo...]`: create the skein and its worktrees,
+  then its first strand, `main`.  It checks every repo before creating anything.  Run in a tmux
+  session that isn't a strand, e.g. one a new terminal opened, it [takes that
+  session over](#taking-over-a-session) as `main`, unless `-d`.
 - `skein <name>`: switch to the skein's most recently attached strand.  If none runs, start the one
   whose record changed last, else `main`.
 - `skein`: list skeins with their worktree count, running strands, and open Claude sessions.
@@ -138,20 +143,31 @@ Skeins:
 
 Strands:
 
-- `strand <name>`: see [strands](#strands).  Outside a skein, name it as `<skein>/<name>`.
-- `strand`: list the current skein's strands, running or not, with their open Claude sessions.
+- `strand <name> [description]`: see [strands](#strands).  Outside a skein, name it as
+  `<skein>/<name>`.
+- `strand`: list the current skein's strands, running or not, with their open Claude sessions,
+  directories and descriptions.
 - `strand rename [old] <new>`: see [renaming](#renaming).
 - `strand done [name]`: end the strand's session and drop its record, printing the skein's
   worktree branches as a reminder.
 
 `skein` and `strand` are scripts: switching strands changes which tmux session you see, not the
-calling shell, and each session carries its own environment.  The one exception, switching into a
-worktree, goes through the `skein` shell function: the script names the directory in a file the
-function passes as `SKEIN_CHDIR`, and the function `cs`es there.
+calling shell, and each session carries its own environment.  The two exceptions, switching into a
+worktree and taking over a session, go through the `skein` shell function.  It passes two files:
+the script names a directory in `SKEIN_CHDIR`, which the function `cs`es to, and writes `VAR=value`
+lines to `SKEIN_EXPORT`, which the function exports, running `nook` if `NOOK` is among them.
 
 Completion offers subcommands and names: skeins for `skein`, archived skeins for `skein restore`,
 clones from PRJPATH for `skein worktree`, and for `strand` the current skein's strands plus
-`<skein>/<strand>` for every skein.
+`<skein>/<strand>` for every skein, with their descriptions.
+
+### Taking over a session
+
+`skein new` in a tmux session without `@skein` renames it `<skein>/main`, sets its environment and
+options as `strand` would for a new session, and moves the calling shell to the strand's directory
+with its variables exported.  New windows and panes get the strand's environment from tmux.  Other
+shells already running in the session don't: a shell sees tmux's environment only when it starts.
+Their prompts show no `{skein}`, which marks them.
 
 ## Renaming
 
@@ -221,11 +237,12 @@ A reboot fires no `SessionEnd`, so `open` means "running when the machine went d
 
 ### Default names
 
-In a strand, the [claude](../.zsh/functions/claude) function names new sessions
-`<skein>/<strand>-<n>`, e.g. `fix-auth/main-2`, numbered from the strand's session count. Calls that
-name, resume, continue or print pass through unchanged. A later `/rename` shows in Claude but not in
-the record; resuming goes by id, so nothing breaks.  `skein claude-name` prints the next name, for
-wrappers such as `crag claude`.
+In a strand, the [claude](../.zsh/functions/claude) function names new sessions with `skein
+claude-name`: `<skein>/<strand>`, numbered from the strand's second session on, then the strand's
+description, e.g. `metrics/alpha-2: How much cardinality does the alpha feature add?`.  Calls that
+name, resume, continue or print pass through unchanged.  A later `/rename` shows in Claude but not
+in the record; resuming goes by id, so nothing breaks.  Wrappers such as `crag claude` use `skein
+claude-name` too.
 
 ### Hook
 
