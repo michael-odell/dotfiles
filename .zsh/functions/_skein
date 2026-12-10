@@ -1,4 +1,3 @@
-#compdef skein
 
 local root=${SKEIN_ROOT:-$HOME/skein}
 local -a skeins archived subcommands

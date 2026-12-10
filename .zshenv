@@ -54,13 +54,9 @@ path-rebuild
 # A venv a parent shell activated, but that's since been deleted
 [[ -n ${VIRTUAL_ENV:-} && ! -d ${VIRTUAL_ENV} ]] && unset VIRTUAL_ENV
 
-# NOTE: The (N) in the list "nulls" the item if the directory doesn't
-# exist
-# An inherited PRJPATH wins, e.g. a test's.
+# NOTE: The (N) in the list "nulls" the item if the directory doesn't exist
 typeset -xUT PRJPATH prjpath
-if [[ -z ${PRJPATH} ]] ; then
-    prjpath=(~/src/*/(N) ~/src(N) ~/wd/*/(N) ~/wd(N) ~/contrib/*/(N) ~/contrib(N) ~/src/learn(N) ~/.zsh/plugins(N) ~/ai)
-fi
+prjpath=(~/src/*/(N) ~/src(N) ~/wd/*/(N) ~/wd(N) ~/contrib/*/(N) ~/contrib(N) ~/src/learn(N) ~/.zsh/plugins(N) ~/ai)
 
 if [[ -z "${SSH_CONNECTION}" && -r "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]] ; then
     export SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"

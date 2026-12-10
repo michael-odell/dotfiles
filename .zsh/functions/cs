@@ -17,11 +17,12 @@ cs() {
 
     PRJDIR=${PWD}
 
-    # Under tmux, new windows and panes open here (see the bindings in .tmux.conf).  In a strand,
-    # record it so the strand restarts here.
+    # Under a strand, further panes open here (see the bindings in .tmux.conf).
     if [[ -n ${TMUX:-} ]] ; then
+        # In a strand, record it so the strand restarts here.
         tmux set-option @strand_dir "${PWD}"
     fi
+
     local record=${SKEIN_DIR:-}/.skein/strands/${STRAND:-}
     if [[ -n ${STRAND:-} && -d ${record} ]] ; then
         local here=${PWD:A} base=${SKEIN_DIR:A}

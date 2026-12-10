@@ -1,8 +1,9 @@
 skein() {
-    # Run [bin/skein](../../bin/skein), then act on what it asks of this shell, which a script can't
-    # change: export the variables it writes to SKEIN_EXPORT (`skein new` turning this tmux session
-    # into a strand), and change to the directory it writes to SKEIN_CHDIR (`skein worktree` with no
-    # repo switching into the new worktree).
+    # Run [bin/skein](../../bin/skein), then act on what it asks of this shell:
+    #  - export the variables it writes to SKEIN_EXPORT (`skein new` turning this tmux session into a
+    #    strand)
+    #  - cd to the directory it writes to SKEIN_CHDIR (`skein worktree` with no repo switching
+    #    into the new worktree).
     local chdir export line rc
     chdir=$(mktemp "${TMPDIR:-/tmp}/skein.XXXXXX") || return
     export=$(mktemp "${TMPDIR:-/tmp}/skein.XXXXXX") || { rm -f ${chdir}; return 1 }
