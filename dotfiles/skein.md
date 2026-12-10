@@ -11,7 +11,9 @@ Crag support comes later; [configuration](#configuration) lists what it will nee
 
 - [bin/skein](../bin/skein): every command; [bin/strand](../bin/strand) runs `skein strand`.
 - [_skein](../.zsh/functions/_skein), [_strand](../.zsh/functions/_strand): completion.
-- [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude), and `_skein_follow` in `.zshrc`: the shell side. - `.tmux.conf`: the [directory bindings](#strands).
+- [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude), and `_skein_follow` and
+  `_starship_location` in `.zshrc`: the shell side.
+- `.tmux.conf`: the [directory bindings](#strands) and status bar.
 `.claude/settings.json`: the [hook](#hook).
 
 ## Relation to other tools
@@ -150,15 +152,15 @@ old name behind as a symlink to the new one:
 - **`strand rename`** renames the session, updates its `STRAND`, and symlinks the old strand
   directory to the new one.
 
-`_skein_follow` in `.zshrc`, run before each prompt, notices a symlinked `SKEIN_DIR` or strand directory, both plain `[[ -L ]]` tests, and
-updates the shell's variables.  The symlinks stay until `skein done`.  Claude sessions keep the
-names they started with.
+`_skein_follow` in `.zshrc`, run before each prompt, notices a symlinked `SKEIN_DIR` or strand
+directory, both plain `[[ -L ]]` tests, and updates the shell's variables. The symlinks stay until
+`skein done`. Claude sessions keep the names they started with.
 
 ## cs in a skein
 
-`cs` still means "change to repo".  In a skein, [cs](../.zsh/functions/cs) searches the skein's
-worktrees, then its root, then PRJPATH.  `cs pt-helm` lands in the skein's worktree.  A repo that isn't in the skein falls through to its
-clean clone, which [the prompt](#prompt) flags.
+`cs` still means "change to repo". In a skein, [cs](../.zsh/functions/cs) searches the skein's
+worktrees, then its root, then PRJPATH. `cs pt-helm` lands in the skein's worktree. A repo that
+isn't in the skein falls through to its clean clone, which [the prompt](#prompt) flags.
 
 ## Prompt
 
@@ -198,8 +200,9 @@ A reboot fires no `SessionEnd`, so `open` means "running when the machine went d
 ### Default names
 
 In a strand, the [claude](../.zsh/functions/claude) function names new sessions
-`<skein>/<strand>-<n>`, e.g. `fix-auth/main-2`, numbered from the strand's session count.  Calls
-that name, resume, continue or print pass through unchanged.  A later `/rename` shows in Claude but not in the record; resuming goes by id, so nothing breaks.
+`<skein>/<strand>-<n>`, e.g. `fix-auth/main-2`, numbered from the strand's session count. Calls that
+name, resume, continue or print pass through unchanged. A later `/rename` shows in Claude but not in
+the record; resuming goes by id, so nothing breaks.
 
 ### Hook
 
