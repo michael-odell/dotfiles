@@ -4,7 +4,8 @@
 #     ... (blank line)
 #     > _
 #
-# Left of line 1: dir, git. Right of line 1: duration, terraform, nook, context, time.
+# Left of line 1: location and git (see the env_var modules at the end).
+# Right of line 1: duration, terraform, nook, context, time.
 # Line 2: background jobs, exit code, prompt char.
 #
 # Use with `export STARSHIP_CONFIG=~/.config/dotfiles/starship.toml`.
@@ -13,11 +14,16 @@ add_newline = true
 
 # `$fill` pushes the right-hand modules to the edge, keeping them on line 1 like p10k does.
 format = """
-[ ](bg:0)$directory\
+[ ](bg:0)\
+${env_var.STARSHIP_DIR}\
+${env_var.STARSHIP_SKEIN}\
+${env_var.STARSHIP_REPO}\
 $git_branch\
 $git_commit\
 $git_state\
 $git_status\
+${env_var.STARSHIP_REPO_END}\
+${env_var.STARSHIP_SUBDIR}\
 $fill\
 $cmd_duration\
 $terraform\
@@ -35,33 +41,21 @@ $character"""
 symbol = " "
 style = "bg:0"
 
-# --- dir ---
-[directory]
-style = "blue bg:0"
-read_only_style = "red bg:0"
-format = "[$path]($style)[$read_only]($read_only_style)[ ](bg:0)"
-home_symbol = "~"
-# Last segment in full, parents shortened to one character: ~/w/dotfiles
-truncation_length = 8
-truncate_to_repo = false
-#fish_style_pwd_dir_length = 1
-read_only = "!"
-
 # --- vcs ---
 # Example: ` main <1>2 *1 +1 !2 ?3` -- branch icon in magenta, the rest white (p10k 15).
 [git_branch]
-format = "[ ](purple bg:0)[$branch](bright-white bg:0)[(:$remote_branch)](bright-white bg:0)[ ](bg:0)"
+format = "[ ](purple bg:0)[$branch](bright-white bg:0)[(:$remote_branch)](bright-white bg:0)"
 truncation_length = 40
 truncation_symbol = ".."
 
 [git_commit]
-format = "[@](purple bg:0)[$hash]($style)[ ](bg:0)"
+format = "[ @](purple bg:0)[$hash]($style)"
 style = "bright-white bg:0"
 commit_hash_length = 8
 only_detached = true
 
 [git_state]
-format = "[$state( $progress_current/$progress_total)](red bg:0)[ ](bg:0)"
+format = "[ $state( $progress_current/$progress_total)](red bg:0)"
 
 [git_status]
 format = "([$ahead_behind$stashed$conflicted$staged$modified$untracked]($style))"
@@ -129,3 +123,20 @@ error_symbol = "[ > ](bold cyan bg:0)"
 # `_starship_nook` in ~/.zshrc.
 [env_var.STARSHIP_NOOK]
 format = "$env_value[ ](bg:0)"
+
+# Location fields, built by `_starship_location` in ~/.zshrc.  Outside a skein, only STARSHIP_DIR.  In
+# one: `{skein} [owner/repo <git info>] path`, the brackets' color set in the value.
+[env_var.STARSHIP_DIR]
+format = "[$env_value](blue bg:0)[ ](bg:0)"
+
+[env_var.STARSHIP_SKEIN]
+format = "[{](bright-black bg:0)[$env_value](bright-white bg:0)[}](bright-black bg:0)[ ](bg:0)"
+
+[env_var.STARSHIP_REPO]
+format = "[$env_value](bg:0)"
+
+[env_var.STARSHIP_REPO_END]
+format = "[$env_value](bg:0)[ ](bg:0)"
+
+[env_var.STARSHIP_SUBDIR]
+format = "[$env_value](blue bg:0)[ ](bg:0)"

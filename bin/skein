@@ -1,4 +1,4 @@
-#!/usr/bin/env -S zsh -f
+#!/usr/bin/env zsh
 # skein: keep one piece of multi-repo work together: its worktrees, and its strands (tmux sessions).
 # See [the design](../dotfiles/skein.md).
 emulate -R zsh
@@ -246,6 +246,7 @@ cmd-rename() {
         tmux rename-session -t "=$s" $target
         tmux set-environment -t "=$target" SKEIN $new
         tmux set-environment -t "=$target" SKEIN_DIR $root/$new
+        tmux set-option -t "=$target:" @skein $new
         dir=$(tmux show-options -t "=$target:" -qv @strand_dir)
         if [[ $dir == $root/$old || $dir == $root/$old/* ]] ; then
             tmux set-option -t "=$target:" @strand_dir $root/$new${dir#$root/$old}
@@ -344,6 +345,9 @@ strand-open() {
         fi
         tmux new-session -d -s $sess -c $dir $env
         tmux set-option -t "=$sess:" @strand_dir $dir
+        # For the status bar.
+        tmux set-option -t "=$sess:" @skein $skein
+        tmux set-option -t "=$sess:" @strand $strand
         resume-claude $skein $strand
     fi
 
@@ -424,6 +428,7 @@ strand-rename() {
     if tmux has-session -t "=$skein/$old" 2>/dev/null ; then
         tmux rename-session -t "=$skein/$old" $skein/$new
         tmux set-environment -t "=$skein/$new" STRAND $new
+        tmux set-option -t "=$skein/$new:" @strand $new
     fi
 }
 

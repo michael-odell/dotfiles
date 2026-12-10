@@ -214,4 +214,53 @@ _starship_nook() {
 }
 precmd_functions+=(_starship_nook)
 
+# Where you are, as fields for starship.  Outside a skein: the path, as `STARSHIP_DIR`, before the
+# git info.  In one: `{skein}`; in a repo, `[owner/repo <git info>]` with brackets green for this
+# skein's worktree, red for another skein's, yellow for anything else; then the path within the
+# repo, else within the skein, else from ~.  `!` marks a read-only directory.
+_starship_location() {
+    unset STARSHIP_DIR STARSHIP_SKEIN STARSHIP_REPO STARSHIP_REPO_END STARSHIP_SUBDIR
+    local ro=
+    [[ -w ${PWD} ]] || ro=$'\e[31m!'
+    if [[ -z ${SKEIN:-} ]] ; then
+        export STARSHIP_DIR=${(%):-%8~}${ro}
+        return
+    fi
+    export STARSHIP_SKEIN=${SKEIN}
+
+    local here=${PWD:A} root=${${SKEIN_ROOT:-$HOME/skein}:A} skein=${${SKEIN_DIR:-}:A}
+    local top=${here} base=
+    while [[ ${top} != / && ! -e ${top}/.git ]] ; do
+        top=${top:h}
+    done
+    if [[ ${top} != / ]] ; then
+        # ~/skein/<skein>/<owner>/<repo> is a skein's worktree.
+        local color=33 name=${top:h:t}/${top:t}
+        local -a parts=( ${(s:/:)${top#${root}/}} )
+        if [[ ${top} == ${root}/* && ${#parts} == 3 ]] ; then
+            if [[ ${parts[1]} == ${skein:t} ]] ; then
+                color=32
+            else
+                color=31 name=${parts[1]}:${name}
+            fi
+        fi
+        export STARSHIP_REPO=$'\e['${color}$'m[\e[97m'"${name} "
+        export STARSHIP_REPO_END=$'\e['${color}$'m]'
+        base=${top}
+    elif [[ ${here} == ${skein} || ${here} == ${skein}/* ]] ; then
+        base=${skein}
+    fi
+
+    local sub
+    if [[ -n ${base} ]] ; then
+        sub=${${here#${base}}#/}
+    else
+        sub=${(%):-%8~}
+    fi
+    if [[ -n ${sub}${ro} ]] ; then
+        export STARSHIP_SUBDIR=${sub}${ro}
+    fi
+}
+precmd_functions+=(_starship_location)
+
 cached-source starship init zsh

@@ -11,10 +11,8 @@ Crag support comes later; [configuration](#configuration) lists what it will nee
 
 - [bin/skein](../bin/skein): every command; [bin/strand](../bin/strand) runs `skein strand`.
 - [_skein](../.zsh/functions/_skein), [_strand](../.zsh/functions/_strand): completion.
-- [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude), and `_skein_follow` in `.zshrc`: the
-  shell side.
-- `.tmux.conf`: the [directory bindings](#strands).  `.claude/settings.json`: the
-  [hook](#hook).
+- [cs](../.zsh/functions/cs), [claude](../.zsh/functions/claude), and `_skein_follow` in `.zshrc`: the shell side. - `.tmux.conf`: the [directory bindings](#strands).
+`.claude/settings.json`: the [hook](#hook).
 
 ## Relation to other tools
 
@@ -134,8 +132,7 @@ Strands:
 - `strand done [name]`: end the strand's session and drop its record.
 
 `skein` and `strand` are scripts: switching strands changes which tmux session you see, not the
-calling shell, and each session carries its own environment.  They run as `zsh -f`, so `.zshenv`
-doesn't rebuild the exported `PRJPATH`.
+calling shell, and each session carries its own environment.
 
 Completion offers subcommands and names: skeins for `skein`, archived skeins for `skein restore`,
 clones from PRJPATH for `skein worktree`, and for `strand` the current skein's strands plus
@@ -165,17 +162,23 @@ clean clone, which [the prompt](#prompt) flags.
 
 ## Prompt
 
-The prompt shows the repo as `owner/name`, separately from the path within it, e.g.
-`cban-ops/pt-helm charts/foo` instead of the full path.  Branch display stays as it is.
+With `SKEIN` set, the prompt shows where you are as fields instead of a full path:
 
-A single sign beside the repo and branch, in a warning color, marks a checkout where edits are
-likely a mistake:
+```
+{fix-auth} [acme/app  fix-auth !2] charts/x
+```
 
-- a clean clone, while in a skein
-- a worktree of a different skein than `SKEIN`
+- **`{skein}`:** always shown in a skein, braces dimmed.
+- **`[owner/repo <git info>]`:** in a repo, with the usual branch and status inside.  The brackets
+  are green in this skein's worktree, red in another skein's (named, as `other:acme/app`), and
+  yellow in anything else, such as a clean clone.
+- **The path:** in the directory color, relative to the repo, else to the skein, else from `~`.
 
-The sign and its colors aren't chosen yet.  It's computed in `precmd` from the path alone, with no
-git fork, and handed to starship through `env_var` like `STARSHIP_NOOK`.
+Outside a skein the prompt is as before: the path, then git info.  `_starship_location` in `.zshrc`
+computes the fields from the path alone, with no git fork, and starship shows them through
+`env_var` modules.
+
+The tmux status bar shows `{skein} strand`, from the session options `@skein` and `@strand`.
 
 ## Claude sessions
 
@@ -216,6 +219,5 @@ Values crag will need to override:
 
 ## Open questions
 
-- Which danger sign, and what colors.
 - Whether `strand done` should keep the strand's Claude records somewhere, rather than drop them.
 - Whether one repo in two skeins at once needs anything beyond separate branches.
