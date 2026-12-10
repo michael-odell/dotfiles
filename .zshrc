@@ -172,13 +172,18 @@ zstyle ':completion:*' use-compctl true
 zstyle ':completion:*' verbose true
 #zstyle :compinstall filename '/Users/michael/.zshrc'
 
-# For new tmux windows cd into the stored, project dir if available
-if [[ $- == *i* && -n ${TMUX_PRJDIR} ]] ; then
-    cd ${TMUX_PRJDIR}
-    # But don't do it in subshells
-    unset TMUX_PRJDIR
-
-fi
+# After `skein rename` or `strand rename`, the old names are symlinks to the new; follow them.
+_skein_follow() {
+    [[ -n ${SKEIN_DIR:-} ]] || return 0
+    if [[ -L ${SKEIN_DIR} ]] ; then
+        export SKEIN=${SKEIN_DIR:A:t}
+        export SKEIN_DIR=${SKEIN_DIR:h}/${SKEIN}
+    fi
+    if [[ -n ${STRAND:-} && -L ${SKEIN_DIR}/.skein/strands/${STRAND} ]] ; then
+        export STRAND=${${:-${SKEIN_DIR}/.skein/strands/${STRAND}}:A:t}
+    fi
+}
+precmd_functions+=(_skein_follow)
 
 # If starting up a tmux session, let tmux know the current nook.
 if [[ -n "${TMUX}" && -n "${NOOK}" ]] ; then

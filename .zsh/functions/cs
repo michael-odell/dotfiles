@@ -1,22 +1,35 @@
 cs() {
-    # With no parameters, change to the root of the current project (which means we must already be
-    # in a git directory
+    # With no parameters, change to the root of the current repo.
     if (( $# == 0 )) ; then
-        cd "$(git rev-parse --show-toplevel)"
+        cd "$(git rev-parse --show-toplevel)" || return
 
-    # Otherwise, change to the project specified
+    # Otherwise, change to the repo specified.  In a [skein](../../dotfiles/skein.md), its worktrees
+    # come before clean clones.
     else
+        local search=${PRJPATH}
+        if [[ -n ${SKEIN_DIR:-} && -d ${SKEIN_DIR} ]] ; then
+            local -a owners=( ${SKEIN_DIR}/*(/N) )
+            search=${(j/:/)owners}:${SKEIN_DIR}:${search}
+        fi
         # Errors are still output -- just hide the name of the directory we're changing to.
-        CDPATH=${PRJPATH} cd "${@}" >/dev/null
-
+        CDPATH=${search} cd "${@}" >/dev/null || return
     fi
 
     PRJDIR=${PWD}
 
-    # Under tmux, set the default directory for the session to this project, which my zshrc will
-    # automatically cd into for new windows
-    if [[ -n "${TMUX}" ]] ; then
-        tmux set-environment TMUX_PRJDIR "${PWD}"
+    # Under tmux, new windows and panes open here (see the bindings in .tmux.conf).  In a strand,
+    # record it so the strand restarts here.
+    if [[ -n ${TMUX:-} ]] ; then
+        tmux set-option @strand_dir "${PWD}"
+    fi
+    local record=${SKEIN_DIR:-}/.skein/strands/${STRAND:-}
+    if [[ -n ${STRAND:-} && -d ${record} ]] ; then
+        local here=${PWD:A} base=${SKEIN_DIR:A}
+        case ${here} in
+            ${base})   print -r -- . ;;
+            ${base}/*) print -r -- ${here#${base}/} ;;
+            *)         print -r -- ${here} ;;
+        esac >${record}/dir
     fi
 }
 # vim: set ft=zsh:

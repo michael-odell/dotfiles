@@ -77,5 +77,27 @@
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
   "gitAttribution": false,
-  "idleCompaction": true
+  "idleCompaction": true,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/bin/skein\" claude-hook"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/bin/skein\" claude-hook"
+          }
+        ]
+      }
+    ]
+  }
 }
