@@ -69,10 +69,11 @@ plugins-load
 autoload -Uz compinit
 autoload -U +X bashcompinit && bashcompinit
 # Only once a day for the full check -- otherwise use the dump as is.  `(N.mh+24)` matches the dump if it
-# was modified more than 24 hours ago.
+# was modified more than 24 hours ago.  A change to ~/.zsh/functions, such as a new `_command`, also
+# forces the check, so new completions register.
 () {
     local stale=( ~/.cache/zcompdump(N.mh+24) )
-    if (( ${#stale} )) || [[ ! -e ~/.cache/zcompdump ]] ; then
+    if (( ${#stale} )) || [[ ! -e ~/.cache/zcompdump || ~/.zsh/functions -nt ~/.cache/zcompdump ]] ; then
         compinit -d ~/.cache/zcompdump
         touch ~/.cache/zcompdump
     else
@@ -172,13 +173,18 @@ zstyle ':completion:*' use-compctl true
 zstyle ':completion:*' verbose true
 #zstyle :compinstall filename '/Users/michael/.zshrc'
 
-# For new tmux windows cd into the stored, project dir if available
-if [[ $- == *i* && -n ${TMUX_PRJDIR} ]] ; then
-    cd ${TMUX_PRJDIR}
-    # But don't do it in subshells
-    unset TMUX_PRJDIR
-
-fi
+# After `skein rename` or `strand rename`, the old names are symlinks to the new; follow them.
+_skein_follow() {
+    [[ -n ${SKEIN_DIR:-} ]] || return 0
+    if [[ -L ${SKEIN_DIR} ]] ; then
+        export SKEIN=${SKEIN_DIR:A:t}
+        export SKEIN_DIR=${SKEIN_DIR:h}/${SKEIN}
+    fi
+    if [[ -n ${STRAND:-} && -L ${SKEIN_DIR}/.skein/strands/${STRAND} ]] ; then
+        export STRAND=${${:-${SKEIN_DIR}/.skein/strands/${STRAND}}:A:t}
+    fi
+}
+precmd_functions+=(_skein_follow)
 
 # If starting up a tmux session, let tmux know the current nook.
 if [[ -n "${TMUX}" && -n "${NOOK}" ]] ; then
@@ -195,18 +201,71 @@ export STARSHIP_CONFIG=$HOME/.config/dotfiles/starship.toml
 # every exec).  Must precede `starship init` so this runs before starship's precmd.
 (( EUID == 0 )) && export STARSHIP_ROOT_CHAR='#'
 _starship_nook() {
-    # $NOOK_COLOR is a 256-color index (`7`) or a basic name (`green`, see nooks.zsh).
-    local c=$NOOK_COLOR
-    case $c in
-        black) c=0 ;; red) c=1 ;; green) c=2 ;; yellow) c=3 ;;
-        blue) c=4 ;; magenta) c=5 ;; cyan) c=6 ;; white) c=7 ;;
-    esac
-    if [[ -n $NOOK && -n $c ]] ; then
-        export STARSHIP_NOOK=$'\e[30;48;5;'$c"m[$NOOK]"$'\e[0m'
+    # $NOOK_COLOR is a name or 256-color index for `color-lookup`, e.g. `green` (see nooks.zsh).
+    local -a reply
+    if [[ -n $NOOK ]] && color-lookup ${NOOK_COLOR:-7} ; then
+        export STARSHIP_NOOK=$'\e[38;5;'${reply[2]}';48;5;'${reply[1]}"m[$NOOK]"$'\e[0m'
     else
         unset STARSHIP_NOOK
     fi
 }
 precmd_functions+=(_starship_nook)
+
+# Where you are, as fields for starship.  Outside a skein: the path, as `STARSHIP_DIR`, before the
+# git info.  In one: `{skein}`, or `{skein::strand}` off the `main` strand, braces in the skein's
+# color; in a repo, `[owner/repo <git info>]` with brackets blue for this skein's worktree, red for
+# another skein's, yellow for anything else; then the path within the repo, else within the skein
+# (`.` at its top), else from ~.  `!` marks a read-only directory.
+_starship_location() {
+    unset STARSHIP_DIR STARSHIP_SKEIN STARSHIP_REPO STARSHIP_REPO_END STARSHIP_SUBDIR
+    local ro=
+    [[ -w ${PWD} ]] || ro=$'\e[31m!'
+    if [[ -z ${SKEIN:-} ]] ; then
+        export STARSHIP_DIR=${(%):-%8~}${ro}
+        return
+    fi
+    local c=8 label=${SKEIN}
+    local -a reply
+    if [[ -r ${SKEIN_DIR:-}/.skein/color ]] && color-lookup $(<${SKEIN_DIR}/.skein/color) ; then
+        c=${reply[1]}
+    fi
+    if [[ -n ${STRAND:-} && ${STRAND} != main ]] ; then
+        label+="::${STRAND}"
+    fi
+    export STARSHIP_SKEIN=$'\e[1;38;5;'${c}$'m{\e[22;97m'${label}$'\e[1;38;5;'${c}$'m}'
+
+    local here=${PWD:A} root=${${SKEIN_ROOT:-$HOME/skein}:A} skein=${${SKEIN_DIR:-}:A}
+    local top=${here} base=
+    while [[ ${top} != / && ! -e ${top}/.git ]] ; do
+        top=${top:h}
+    done
+    if [[ ${top} != / ]] ; then
+        # ~/skein/<skein>/<owner>/<repo> is a skein's worktree.
+        local color=33 name=${top:h:t}/${top:t}
+        local -a parts=( ${(s:/:)${top#${root}/}} )
+        if [[ ${top} == ${root}/* && ${#parts} == 3 ]] ; then
+            if [[ ${parts[1]} == ${skein:t} ]] ; then
+                color=34
+            else
+                color=31 name=${parts[1]}:${name}
+            fi
+        fi
+        export STARSHIP_REPO=$'\e[1;'${color}$'m[\e[22;97m'"${name} "
+        export STARSHIP_REPO_END=$'\e[1;'${color}$'m]'
+        base=${top}
+    elif [[ ${here} == ${skein} || ${here} == ${skein}/* ]] ; then
+        base=${skein}
+    fi
+
+    local sub
+    if [[ -n ${base} ]] ; then
+        sub=${${here#${base}}#/}
+        sub=${sub:-.}
+    else
+        sub=${(%):-%8~}
+    fi
+    export STARSHIP_SUBDIR=${sub}${ro}
+}
+precmd_functions+=(_starship_location)
 
 cached-source starship init zsh

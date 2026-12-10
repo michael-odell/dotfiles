@@ -1,0 +1,55 @@
+
+local root=${SKEIN_ROOT:-$HOME/skein}
+local -a skeins archived subcommands
+skeins=( $root/*(/N:t) )
+archived=( $root/.archive/*(/N:t) )
+subcommands=(
+    'new:create a skein'
+    'worktree:add a worktree of a repo'
+    'status:branch and state of each worktree'
+    'color:show or set the skein color'
+    'rename:rename a skein'
+    'done:remove worktrees and archive'
+    'restore:bring an archived skein back'
+    'list:list skeins'
+)
+
+# Clones in PRJPATH, as `name` and `owner/name`.
+_skein_repos() {
+    local d g
+    local -a repos
+    for d in ${(s/:/)PRJPATH:-} ; do
+        for g in $d/*/.git(/N) $d/*/*/.git(/N) ; do
+            repos+=( ${g:h:h:t}/${g:h:t} ${g:h:t} )
+        done
+    done
+    compadd -- ${(u)repos}
+}
+
+if (( CURRENT == 2 )) ; then
+    _describe -t subcommands 'subcommand' subcommands
+    compadd -a -- skeins
+    return
+fi
+
+local -a reply colors
+color-lookup --names
+colors=( ${reply} )
+
+case ${words[2]} in
+    new)
+        if [[ ${words[CURRENT-1]} == --color ]] ; then
+            compadd -a -- colors
+        elif (( CURRENT > 3 )) ; then
+            _skein_repos
+        fi ;;
+    color)
+        (( CURRENT == 3 )) && compadd -a -- colors ;;
+    worktree)
+        _arguments '--branch[branch name]:branch:' '--base[base ref]:ref:' '*:repo:{compadd -- .; _skein_repos}' ;;
+    rename|done)
+        (( CURRENT == 3 )) && compadd -a -- skeins ;;
+    restore)
+        (( CURRENT == 3 )) && compadd -a -- archived ;;
+esac
+# vim: set ft=zsh:

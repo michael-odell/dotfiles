@@ -1,0 +1,14 @@
+claude() {
+    # In a [skein](../../dotfiles/skein.md) strand, name new sessions with `skein claude-name`, e.g.
+    # `fix-auth/main-2: Rotate the signing key`, unless the call names, resumes, or prints.  The hook
+    # records the name.
+    local name
+    if [[ -n ${STRAND:-} ]] \
+            && (( ! ${argv[(I)(-n|--name|-r|--resume|-c|--continue|-p|--print)(|=*)]} )) \
+            && name=$(command skein claude-name 2>/dev/null) ; then
+        SKEIN_CLAUDE_NAME=${name} command claude --name "${name}" "$@"
+    else
+        command claude "$@"
+    fi
+}
+# vim: set ft=zsh:

@@ -1,0 +1,31 @@
+color-lookup() {
+    # Resolve a color for nook, skein and the prompt: a name from [the table](../../.config/dotfiles/colors),
+    # or 0-255.  Sets `reply=(index text)`, where text reads on the color as a background, e.g.
+    # `color-lookup orange` gives `(208 0)`.  `color-lookup --names` sets `reply` to the names.
+    emulate -L zsh
+    local table=${ZDOTDIR:-$HOME}/.config/dotfiles/colors name index text
+    local -a names
+    reply=()
+    if [[ -r ${table} ]] ; then
+        while read -r name index text ; do
+            [[ -z ${name} || ${name} == \#* ]] && continue
+            if [[ ${1:-} == --names ]] ; then
+                names+=( ${name} )
+            elif [[ ${1:-} == ${name} || ${1:-} == ${index} ]] ; then
+                reply=( ${index} ${text:-0} )
+                return 0
+            fi
+        done <${table}
+    fi
+    if [[ ${1:-} == --names ]] ; then
+        reply=( ${names} )
+        return 0
+    fi
+    # An index the table doesn't name: black text.
+    if [[ ${1:-} == <0-255> ]] ; then
+        reply=( $1 0 )
+        return 0
+    fi
+    return 1
+}
+# vim: set ft=zsh:

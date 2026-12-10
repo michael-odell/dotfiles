@@ -1,0 +1,3 @@
+#!/usr/bin/env zsh
+# strand: the tmux sessions working on a skein.  See [skein](skein).
+exec "${0:A:h}/skein" strand "$@"

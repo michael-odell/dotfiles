@@ -1,0 +1,39 @@
+#compdef strand
+
+local root=${SKEIN_ROOT:-$HOME/skein}
+local -a here everywhere subcommands
+local skein=${SKEIN:-}
+
+# The current skein: $SKEIN, else the one containing $PWD.
+if [[ -z $skein && ${PWD:A} == ${root:A}/[^.]* ]] ; then
+    skein=${${PWD:A}#${root:A}/}
+    skein=${skein%%/*}
+fi
+
+# Strands as `name:description` for _describe: the current skein's bare, and every skein's as
+# `<skein>/<strand>`.
+local p d
+for p in $root/*/.skein/strands/*(/N) ; do
+    d=
+    [[ -r $p/description ]] && d=$(<$p/description)
+    everywhere+=( "${p:h:h:h:t}/${p:t}:${d}" )
+    [[ ${p:h:h:h:t} == $skein ]] && here+=( "${p:t}:${d}" )
+done
+
+subcommands=(
+    'rename:rename a strand'
+    'done:end a strand and drop its record'
+    'list:list strands'
+)
+
+local -a args=( ${words[2,CURRENT-1]} )
+args=( ${args:#-d} )
+case ${args[1]:-} in
+    '')
+        (( CURRENT == 2 )) && _describe -t subcommands 'subcommand' subcommands
+        _describe -t strands 'strand' here
+        _describe -t all-strands 'strand in any skein' everywhere ;;
+    rename|done)
+        (( ${#args} == 1 )) && _describe -t strands 'strand' here ;;
+esac
+# vim: set ft=zsh:

@@ -1,6 +1,7 @@
 [[ -f ~/.zsh/debug ]] && echo "--- .zshenv setopt=$(setopt | tr '\n' ' ')" >&2
 
-fpath=(~/.zsh/functions $fpath)
+# Under ZDOTDIR, its functions, e.g. a test's checkout.
+fpath=(${ZDOTDIR:-$HOME}/.zsh/functions $fpath)
 autoload ${fpath[1]}/*(:t)
 
 typeset -U path fpath
@@ -53,8 +54,7 @@ path-rebuild
 # A venv a parent shell activated, but that's since been deleted
 [[ -n ${VIRTUAL_ENV:-} && ! -d ${VIRTUAL_ENV} ]] && unset VIRTUAL_ENV
 
-# NOTE: The (N) in the list "nulls" the item if the directory doesn't
-# exist
+# NOTE: The (N) in the list "nulls" the item if the directory doesn't exist
 typeset -xUT PRJPATH prjpath
 prjpath=(~/src/*/(N) ~/src(N) ~/wd/*/(N) ~/wd(N) ~/contrib/*/(N) ~/contrib(N) ~/src/learn(N) ~/.zsh/plugins(N) ~/ai)
 

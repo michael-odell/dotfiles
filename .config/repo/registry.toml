@@ -77,12 +77,6 @@ layout = "flat"
 # (github:michael-odell/powerlevel10k); `branches` differs from the default, so
 # it's stated. Provisioning would set up origin=fork + an `untrusted` remote.
 [[root.plugins.repo]]
-id       = "github:romkatv/powerlevel10k"
-workflow = "supply-chain-mirror"
-branches = ["master"]
-expected_untracked = ["powerlevel10k.plugin.zsh"] # Created by my plugin loader
-
-[[root.plugins.repo]]
 id       = "github:zdharma-continuum/fast-syntax-highlighting"
 workflow = "supply-chain-mirror"
 branches = ["master"]
