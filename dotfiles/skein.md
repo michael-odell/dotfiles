@@ -65,15 +65,17 @@ directories under it with a `.git` file, each of which names its clone.
 clone through PRJPATH the way `cs` does, then:
 
 ```zsh
-git -C ~/wd/cban-ops/pt-helm worktree add --relative-paths --detach \
+git -C ~/wd/cban-ops/pt-helm worktree add --relative-paths --no-track -b fix-auth \
     ~/skein/fix-auth/cban-ops/pt-helm origin/HEAD
 git -C ~/wd/cban-ops/pt-helm worktree lock --reason skein ~/skein/fix-auth/cban-ops/pt-helm
 ```
 
-- **No fetch, no new branch.**  The worktree starts detached at the default branch of `upstream`
-  if the clone has that remote (fork workflow), else of `origin`, as the clone last fetched it.
-  Fetching and branching are yours to do with git.  `--base` starts it elsewhere; `--branch`
-  checks out an existing branch.
+- **A branch named for the skein.**  The clone's checkout holds the default branch, and git checks
+  a branch out in only one worktree, so the worktree gets its own: new from the default branch of
+  `upstream` if the clone has that remote (fork workflow), else of `origin`, as the clone last
+  fetched it.  If the branch exists, it's checked out instead.  `--base` starts the new branch
+  elsewhere; `--branch` checks out a different existing branch.
+- **No fetch, no upstream.**  The branch tracks nothing until you push it.
 - **Branches aren't tracked.**  Git knows each worktree's branch; `skein status` shows them, and
   `skein done` and `strand done` print them as a reminder.  Squash merges leave no trace in a
   branch's history, so only the pull request knows when a branch is finished.

@@ -23,8 +23,9 @@ skein new [--nook N] [--color C] [-d] <name> [repo...]
                                      tmux session that isn't a strand, `main` is that session
 skein worktree [--branch B | --base REF] [repo]
                                      add a worktree of <repo> (name or owner/name) to this skein,
-                                     detached at the remote's default branch, or on existing branch
-                                     B; with no repo or `.`, of the repo here, and switch into it
+                                     on branch <skein>, new from the remote's default branch or
+                                     REF, or on existing branch B; with no repo or `.`, of the repo
+                                     here, and switch into it
 skein status                         branch and state of each worktree in this skein
 skein color [color]                  show or set this skein's color: 0-255 or a name from
                                      ~/.config/dotfiles/colors, e.g. orange
@@ -96,9 +97,10 @@ find-clone() {
     print -r -- ${found[1]}
 }
 
-# Add a worktree of clone $2 to skein $1: on existing branch $3, else detached at $4, else detached at
-# the default branch of `upstream` (or `origin`) as the clone last fetched it.  No fetch, and no new
-# branch: those are yours to make with git.
+# Add a worktree of clone $2 to skein $1: on existing branch $3, else on branch $1 (existing, or new
+# from $4, else from the default branch of `upstream` (or `origin`) as the clone last fetched it).
+# A worktree needs a branch of its own: the clone's checkout already holds the default branch.  No
+# fetch, and the new branch tracks nothing until you push it.
 add-worktree() {
     local skein=$1 clone=$2 branch=${3:-} base=${4:-}
     local name=${clone:h:t}/${clone:t}
@@ -109,6 +111,9 @@ add-worktree() {
     if [[ -n $branch ]] ; then
         git -C $clone show-ref --quiet --verify refs/heads/$branch \
             || die "$name has no branch $branch; create it with git, or omit --branch"
+    elif git -C $clone show-ref --quiet --verify refs/heads/$skein ; then
+        [[ -z $base ]] || die "$name already has branch $skein; omit --base"
+        branch=$skein
     elif [[ -z $base ]] ; then
         local remote=origin ref
         if git -C $clone remote get-url upstream &>/dev/null ; then
@@ -126,12 +131,13 @@ add-worktree() {
     mkdir -p ${dest:h}
     if [[ -n $branch ]] ; then
         git -C $clone worktree add --quiet --relative-paths $dest $branch
+        print -r -- "$name: $branch"
     else
-        git -C $clone worktree add --quiet --relative-paths --detach $dest $base
+        git -C $clone worktree add --quiet --relative-paths --no-track -b $skein $dest $base
+        print -r -- "$name: new branch $skein from $base"
     fi
     # The lock keeps the clone from pruning the worktree when it can't see it.
     git -C $clone worktree lock --reason skein $dest
-    print -r -- "$name: ${branch:-detached at $base}"
 }
 
 # Check that $1 is a color `color-lookup` knows: a name from the table, or 0-255.
