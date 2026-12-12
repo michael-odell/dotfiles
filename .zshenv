@@ -92,3 +92,5 @@ fi
 
 # Without this, helm on macos uses a different path
 export HELM_REPOSITORY_CONFIG="${HOME}/.config/helm/repositories.yaml"
+
+: ${MISE_GITHUB_TOKEN:=op://private/github-public-read-only}
