@@ -5,6 +5,10 @@ zstyle ':completion:*' use-cache
 [[ -d ~/.cache/zsh-completion ]] || mkdir -p ~/.cache/zsh-completion
 zstyle ':completion:*' cache-path $HOME/.cache/zsh-completion
 
+# fast-syntax-highlighting's default work dir.  When it's missing, the plugin runs `mkdir -p` on a
+# fallback in every shell.
+[[ -d ~/.cache/fast-syntax-highlighting ]] || mkdir -p ~/.cache/fast-syntax-highlighting
+
 zmodload zsh/datetime
 
 setopt combining_chars
@@ -14,13 +18,6 @@ setopt combining_chars
 
 [[ -r ~/.dotfilesrc ]] && source ~/.dotfilesrc
 [[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
-
-# On mac, use the 1Password socket rather than the one set up by launchd when you're local
-if [[ ${SSH_AUTH_SOCK} =~ ^/private/tmp/com.apple.launchd \
-    && -S "${HOME}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]] ; then
-
-    SSH_AUTH_SOCK="${HOME}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
-fi
 
 : ${DOTFILES_PLUGIN_SOURCE:=git@github.com:michael-odell}
 : ${CACHE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}}
@@ -68,17 +65,25 @@ plugins-load
 
 autoload -Uz compinit
 autoload -U +X bashcompinit && bashcompinit
-# Only once a day for the full check -- otherwise use the dump as is.  `(N.mh+24)` matches the dump if it
-# was modified more than 24 hours ago.  A change to ~/.zsh/functions, such as a new `_command`, also
-# forces the check, so new completions register.
+# The full check, which scans every $fpath directory, runs only when one of them changed since the
+# dump, e.g. brew installed a `_command` into site-functions, or once a day for edits in place.
+# Otherwise use the dump as is.  `(N.mh+24)` matches the dump if it was modified more than 24 hours ago.
 () {
-    local stale=( ~/.cache/zcompdump(N.mh+24) )
-    if (( ${#stale} )) || [[ ! -e ~/.cache/zcompdump || ~/.zsh/functions -nt ~/.cache/zcompdump ]] ; then
-        compinit -d ~/.cache/zcompdump
-        touch ~/.cache/zcompdump
+    local dump=~/.cache/zcompdump dir stale=( ~/.cache/zcompdump(N.mh+24) )
+    [[ -e ${dump} ]] || stale=1
+    for dir in ${fpath} ; do
+        (( ${#stale} )) && break
+        [[ ${dir} -nt ${dump} ]] && stale=1
+    done
+    if (( ${#stale} )) ; then
+        compinit -d ${dump}
+        touch ${dump}
     else
-        compinit -C -d ~/.cache/zcompdump
+        compinit -C -d ${dump}
     fi
+    # Compiled, it loads in a third of the time.  compinit sources ${dump}.zwc instead whenever it's
+    # newer than the dump.
+    [[ ${dump}.zwc -nt ${dump} ]] || zcompile ${dump}
 }
 
 
@@ -268,4 +273,20 @@ _starship_location() {
 }
 precmd_functions+=(_starship_location)
 
-cached-source starship init zsh
+# Starship's init, minus two execs (see [performance](dotfiles/performance.md#macos)):
+#
+# - `PROMPT2="$(starship prompt --continuation)"` runs once here, not in every shell.
+# - `RPROMPT` would run starship again on every prompt, for nothing: starship.toml has no
+#   `right_format`.  Its right-hand fields are on line 1, pushed there by `$fill`.  Keep the line
+#   if that changes.
+_starship_init_static() {
+    local line PROMPT2
+    while IFS= read -r line ; do
+        case ${line} in
+            (PROMPT2=*) eval ${line} ; print -r -- "PROMPT2=${(q+)PROMPT2}" ;;
+            (RPROMPT=*) ;;
+            (*) print -r -- ${line} ;;
+        esac
+    done
+}
+cached-source --filter _starship_init_static starship init zsh

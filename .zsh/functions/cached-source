@@ -1,9 +1,30 @@
 # Source a command's output (e.g. `cached-source kubectl completion zsh`), caching it so later shells
 # don't run the same command.
 #
-# Regenerate cache when typical things around the command changes: its path (brew's and mise's include
-# the version), or when the file is newer than the cache.  A mise shim resolves to mise itself, so for
-# those, a newer mise.lock counts too.
+#   cached-source --filter _starship_init_static starship init zsh
+#
+# `--filter` names a function the output passes through when the cache is generated, e.g. to run a
+# `$(...)` in it once rather than in every shell.  Editing the function doesn't regenerate the cache;
+# delete the file in ~/.cache/cached-source to.
+#
+# The cache's first line records the command line and the binary that produced it, e.g.
+#
+#   # cached-source: kubectl completion zsh => ~/.local/share/mise/installs/kubectl/1.37.3/kubectl
+#
+# It's regenerated when:
+#
+# - the command line or binary differs, or that binary is newer than the cache.
+# - it's a week old, for whatever else feeds the output.
+#
+# A mise shim resolves to mise itself, so for those the binary comes from `mise which`, run only when
+# mise or mise.lock is newer than the cache.  Run from ~, as is the command, so a project's mise.toml
+# in the current directory doesn't change the answer.
+
+local filter=
+if [[ ${1:-} == --filter ]] ; then
+    filter=$2
+    shift 2
+fi
 
 if (( ! ${#argv} )) ; then
     echo "cached-source: no command supplied" >&2
@@ -12,28 +33,48 @@ fi
 
 [[ -d ~/.cache/cached-source ]] || mkdir -p ~/.cache/cached-source
 local filename=~/.cache/cached-source/"${argv[*]//[^-A-Za-z0-9]/_}"
+local prefix="# cached-source: ${filter:+--filter ${filter} }${argv[*]} => "
 
 local bin=${commands[$1]:A}
-local -a inputs=( ${bin} )
-[[ ${bin:t} == mise ]] && inputs+=( ~/.config/mise/mise.lock(N) )
-local header="# cached-source: ${bin}"
+local shim=
+[[ ${bin:t} == mise ]] && shim=1
 
-local first= input stale=
+local first= cached= stale=
 [[ -r ${filename} ]] && read -r first < ${filename}
-[[ ${first} == ${header} ]] || stale=1
-for input in ${inputs} ; do
-    [[ ${input} -nt ${filename} ]] && stale=1
-done
+if [[ ${first} != ${prefix}* ]] ; then
+    stale=1
+else
+    cached=${first#${prefix}}
+    # A week old (`md+6` is 7 or more days), or the binary has changed or gone
+    local -a old=( ${filename}(N.md+6) )
+    if (( ${#old} )) || [[ -n ${cached} && ( ! -e ${cached} || ${cached} -nt ${filename} ) ]] ; then
+        stale=1
+    elif [[ -z ${shim} ]] ; then
+        [[ ${cached} == ${bin} ]] || stale=1
+    elif [[ ${bin} -nt ${filename} || ~/.config/mise/mise.lock -nt ${filename} ]] ; then
+        # mise or its lock changed, though perhaps not this tool's version
+        bin=$(cd ~ && mise which $1 2>/dev/null)
+        if [[ -n ${bin} && ${bin} == ${cached} ]] ; then
+            touch ${filename}
+        else
+            stale=1
+        fi
+    fi
+fi
 
 if [[ -n ${stale} ]] ; then
     echo "cached-source: Generating cache for ${argv[*]}" >&2
-    { print -r -- ${header} ; "${argv[@]}" } > ${filename}
+    [[ ${bin:t} == mise ]] && bin=$(cd ~ && mise which $1 2>/dev/null)
 
-    if [[ $? -ne 0 ]] ; then
+    # Into a temporary file first, so a shell starting alongside never sources a partial one
+    local tmp=${filename}.$$
+    setopt local_options pipe_fail
+    if ! { print -r -- ${prefix}${bin} ; ( cd ~ && "${argv[@]}" ) | ${filter:-cat} } > ${tmp} ; then
         echo "cached-source: command failed: ${argv[*]}" >&2
-        rm -f "${filename}"
+        rm -f ${tmp}
         return 2
     fi
+    mv -f ${tmp} ${filename}
 fi
 source "${filename}"
 

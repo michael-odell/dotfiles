@@ -1,0 +1,195 @@
+#!/usr/bin/env zsh
+
+# Time zsh startup, compare with this host's last run, and keep the results.
+#
+#   zsh-bench                      run each scenario 20 times, print and record the results
+#   zsh-bench --runs 50 --note 'after starship bump'
+#   zsh-bench history              medians of the last 20 runs, one row each
+#   zsh-bench history 50
+#   zsh-bench trace                the 15 slowest lines of the `prompt` scenario's startup
+#   zsh-bench trace interactive 30
+#
+# Scenarios, each a superset of the one before:
+#
+#   bare         zsh -f: zsh alone, the floor
+#   env          .zshenv only, as every script and subshell pays
+#   interactive  .zshrc too, up to the first prompt
+#   login        .zprofile too
+#   prompt       through drawing the first prompt (starship included), as with each new terminal
+#
+# Each scenario starts with one untimed run, so a cache it regenerates isn't counted.  The timed runs
+# take turns, one of each scenario per round, so a burst of background work (e.g. a malware scan)
+# slows them all alike rather than one scenario.  Results go to
+# $XDG_STATE_HOME/zsh-bench/results.tsv, one row per scenario per run, times in milliseconds.
+#
+# Totals are noisy where launching a process is slow and variable, as under endpoint security on a
+# work Mac.  `trace` shows where the time goes instead: each line's time until the next line starts,
+# summed per file and line.  That includes expanding the next line, so the exec in an assignment like
+# `x=$(uname)` lands on the line before it.  xtrace slows everything, so compare its lines, not its
+# total.  Lines print expanded, so `trace` masks anything that looks like a token as `…`.
+
+set -euo pipefail
+zmodload zsh/datetime zsh/mathfunc
+
+results=${XDG_STATE_HOME:-$HOME/.local/state}/zsh-bench/results.tsv
+scenarios=( bare env interactive login prompt )
+columns=( date host commit scenario runs min median mean max note )
+
+die() { print -u2 "zsh-bench: $*" ; exit 1 }
+
+# Start one shell for scenario $1, with any further arguments as extra zsh options, e.g. -x
+start() {
+    local scenario=$1 ; shift
+    case ${scenario} in
+        bare)        zsh "$@" -f -c exit ;;
+        env)         zsh "$@" -c exit ;;
+        interactive) zsh "$@" -i -c exit ;;
+        login)       zsh "$@" -l -i -c exit ;;
+        prompt)      zsh "$@" -l -i -c ${draw_prompt} ;;
+    esac
+}
+
+# What zsh does before showing a prompt: the precmd hooks, then $PROMPT and $RPROMPT with their
+# `$(...)` substitutions and `%` escapes.  Called this way rather than by feeding `exit` to
+# `zsh -i`, which ignores its stdin when that isn't a terminal and reads from the terminal instead.
+draw_prompt='
+    (( ${+functions[precmd]} )) && precmd
+    for f in ${precmd_functions} ; do ${f} ; done
+    print -r -- ${(%)${(e)PROMPT}} ${(%)${(e)RPROMPT}}
+'
+
+show-history() {
+    local count=${1:-20}
+    [[ -r ${results} ]] || die "no results yet in ${results}"
+    # Rows of a run share its date; print each run's medians across, in scenario order.
+    awk -F '\t' -v names="${scenarios}" -v count=${count} '
+        BEGIN { n = split(names, scenario, " ") }
+        NR == 1 { next }
+        {
+            if (!($1 in seen)) { seen[$1] = 1 ; order[++runs] = $1 ; meta[$1] = $2 "\t" $3 ; note[$1] = $10 }
+            median[$1, $4] = $7
+        }
+        END {
+            printf "%-19s  %-12s  %-9s", "date", "host", "commit"
+            for (i = 1 ; i <= n ; i++) printf "  %11s", scenario[i]
+            printf "  note\n"
+            for (r = (runs > count ? runs - count + 1 : 1) ; r <= runs ; r++) {
+                d = order[r] ; split(meta[d], m, "\t")
+                printf "%-19s  %-12s  %-9s", d, m[1], m[2]
+                for (i = 1 ; i <= n ; i++) {
+                    v = median[d, scenario[i]]
+                    printf "  %11s", v == "" ? "-" : v
+                }
+                printf "  %s\n", note[d]
+            }
+        }' ${results}
+}
+
+show-trace() {
+    local scenario=${1:-prompt} count=${2:-15}
+    (( ${scenarios[(Ie)${scenario}]} )) || die "no scenario ${scenario}; try one of: ${scenarios}"
+    start ${scenario} &>/dev/null </dev/null || true
+
+    # Trace lines look like `+1797376969.532655 /home/me/.zshenv:4> fpath=( ... )`; a command
+    # spanning lines continues without the `+`.
+    print "slowest lines of ${scenario}: ms, times run, file:line, the line's last run"
+    PS4='+%D{%s.%6.} %x:%I> ' start ${scenario} -x 2>&1 >/dev/null </dev/null \
+        | awk -v home=${HOME} -v count=${count} '
+            # Runs of 20+ word characters holding a digit and a lowercase letter, as tokens do
+            # (names like HELM_REPOSITORY_CONFIG stay)
+            function mask(s,   out, w) {
+                while (match(s, /[A-Za-z0-9_+=]{20,}/)) {
+                    w = substr(s, RSTART, RLENGTH)
+                    out = out substr(s, 1, RSTART - 1) (w ~ /[0-9]/ && w ~ /[a-z]/ ? "…" : w)
+                    s = substr(s, RSTART + RLENGTH)
+                }
+                return out s
+            }
+            match($0, /^\+[0-9]+\.[0-9]+ [^ ]*> /) {
+                split(substr($0, 2, RLENGTH - 2), f, " ")
+                now = f[1] + 0
+                where = substr(f[2], 1, length(f[2]) - 1)
+                sub("^" home, "~", where)
+                if (last != "") { ms[last] += (now - then) * 1000 ; hits[last]++ }
+                last = where ; then = now
+                text[where] = mask(substr($0, RLENGTH + 1))
+                if (!first) first = now
+            }
+            END {
+                printf "%.1f ms traced\n", (then - first) * 1000 > "/dev/stderr"
+                for (w in ms) printf "%8.1f %5d  %-40s %.80s\n", ms[w], hits[w], w, text[w]
+            }' \
+        | sort --numeric-sort --reverse | head -n ${count}
+}
+
+runs=20 note=
+while (( $# )) ; do
+    case $1 in
+        history)  shift ; show-history "$@" ; exit ;;
+        trace)    shift ; show-trace "$@" ; exit ;;
+        --runs)   runs=$2 ; shift 2 ;;
+        --note)   note=${2//$'\t'/ } ; shift 2 ;;
+        *)        die "unknown argument: $1 (see the top of $0)" ;;
+    esac
+done
+[[ ${runs} == <1-> ]] || die "--runs needs a positive number"
+
+host=${HOST%%.*}
+commit=$(git --git-dir=$HOME/.dotfiles.git --work-tree=$HOME rev-parse --short HEAD 2>/dev/null || print -)
+git --git-dir=$HOME/.dotfiles.git --work-tree=$HOME diff --quiet HEAD 2>/dev/null || commit+=+
+date=$(strftime %Y-%m-%dT%H:%M:%S ${EPOCHSECONDS})
+
+# This host's previous median for each scenario, from the newest run that has it
+typeset -A previous
+if [[ -r ${results} ]] ; then
+    local scenario median
+    while IFS=$'\t' read -r scenario median ; do
+        previous[${scenario}]=${median}
+    done < <(awk -F '\t' -v host=${host} 'NR > 1 && $2 == host { print $4 "\t" $7 }' ${results})
+fi
+
+if [[ ! -e ${results} ]] ; then
+    mkdir -p ${results:h}
+    print -r -- ${(pj:\t:)columns} > ${results}
+fi
+
+print "${date}  ${host}  ${commit}  ${runs} runs${note:+  ${note}}"
+printf '%-12s %8s %8s %8s %8s %10s\n' scenario min median mean max 'Δ median'
+
+# Warm up, then take turns.  Microseconds, as integers so `(n)` sorts them; e.g. times[env]="3412 3389".
+typeset -A times
+local -F began
+for scenario in ${scenarios} ; do
+    start ${scenario} &>/dev/null </dev/null || true
+done
+repeat ${runs} ; do
+    for scenario in ${scenarios} ; do
+        began=${EPOCHREALTIME}
+        start ${scenario} &>/dev/null </dev/null || true
+        times[${scenario}]+=" $(( int((EPOCHREALTIME - began) * 1e6) ))"
+    done
+done
+
+typeset -F 1 min median mean max delta
+for scenario in ${scenarios} ; do
+    local -a sorted=( ${(n)=times[${scenario}]} )
+
+    local -i total=0 t
+    # Assignments rather than `(( ))`, whose zero result would trip `set -e`
+    for t in ${sorted} ; do total=$(( total + t )) ; done
+    min=$(( sorted[1] / 1e3 )) max=$(( sorted[-1] / 1e3 )) mean=$(( total / 1e3 / runs ))
+    if (( runs % 2 )) ; then
+        median=$(( sorted[runs / 2 + 1] / 1e3 ))
+    else
+        median=$(( (sorted[runs / 2] + sorted[runs / 2 + 1]) / 2e3 ))
+    fi
+
+    local change=-
+    if [[ -n ${previous[${scenario}]:-} ]] ; then
+        delta=$(( median - previous[${scenario}] ))
+        change=$(printf '%+.1f' ${delta})
+    fi
+    printf '%-12s %8s %8s %8s %8s %10s\n' ${scenario} ${min} ${median} ${mean} ${max} ${change}
+    print -r -- ${date}$'\t'${host}$'\t'${commit}$'\t'${scenario}$'\t'${runs}$'\t'${min}$'\t'${median}$'\t'${mean}$'\t'${max}$'\t'${note} >> ${results}
+done
+print "times in ms; results in ${results/#$HOME/~}"

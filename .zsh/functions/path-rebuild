@@ -19,6 +19,17 @@ system=( ${^system}(N) )
 
 local -a known=( $path_front $system $path_back )
 local -a extras=( ${path:|known} )
+
+# A mise shim runs its tool with every tool's install directory ahead in PATH, and marks it with
+# `__MISE_SHIM`.  A shell started from such a tool, e.g. a pane of a tmux that was itself started
+# through its shim, should use the shims instead: the install directories pin versions from when the
+# tool started, ignoring later bumps and the current directory's mise.toml.  (`mise exec` doesn't set
+# the mark, so its directories stay.)
+if [[ -n ${__MISE_SHIM:-} ]] ; then
+    local installs=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/installs/
+    extras=( ${extras:#${installs}*} )
+    unset __MISE_SHIM __MISE_DIFF
+fi
 path=( ${^extras}(N) $path_front $system $path_back )
 
 # vim: set ft=zsh:

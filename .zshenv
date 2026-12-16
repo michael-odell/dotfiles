@@ -16,6 +16,9 @@ export CLICOLOR=true
 # really difficult to keep a sane path ordering through subshells. The bits of /etc/zshrc worth having
 # are copied into .zshrc.
 [[ ${OSTYPE} == darwin* ]] && setopt no_global_rcs
+# Elsewhere, e.g. Debian, keep /etc/zsh/zshrc from running a full compinit of its own; .zshrc runs
+# a cheaper one.
+skip_global_compinit=1
 
 # Homebrew: the same variables as `brew shellenv`, without running brew on every shell start.
 #
@@ -58,7 +61,9 @@ path-rebuild
 typeset -xUT PRJPATH prjpath
 prjpath=(~/src/*/(N) ~/src(N) ~/wd/*/(N) ~/wd(N) ~/contrib/*/(N) ~/contrib(N) ~/src/learn(N) ~/.zsh/plugins(N) ~/ai)
 
-if [[ -z "${SSH_CONNECTION}" && -r "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]] ; then
+# -S rather than -r: access(2) into another app's Group Containers costs ~30ms on macOS (see
+# [performance](dotfiles/performance.md#macos)).
+if [[ -z "${SSH_CONNECTION}" && -S "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]] ; then
     export SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 fi
 
@@ -94,3 +99,9 @@ fi
 export HELM_REPOSITORY_CONFIG="${HOME}/.config/helm/repositories.yaml"
 
 : ${MISE_GITHUB_TOKEN:=op://private/github-public-read-only}
+
+# The clone of these dotfiles, whose .config/mise/config.toml is the global config's source, not a
+# project's.  Otherwise mise wants it trusted, and every shim inside fails until it is: after each new
+# crag pod, for one.  An environment variable because mise rejects the untrusted file before applying
+# config.toml's settings.
+export MISE_IGNORED_CONFIG_PATHS=${HOME}/src/michael-odell/dotfiles
