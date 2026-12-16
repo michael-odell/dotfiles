@@ -55,29 +55,6 @@
     ]
   },
   "model": "sonnet",
-  "statusLine": {
-    "type": "command",
-    "command": "bash \"$HOME/.claude/statusline-command.sh\""
-  },
-  "enabledPlugins": {
-    "gopls-lsp@claude-plugins-official": false,
-    "cc-plugin-you-should-know@builtin": true
-  },
-  "effortLevel": "medium",
-  "modelSettings": {
-    "claude-opus-5": {
-      "effortLevel": "medium"
-    }
-  },
-  "promptSuggestionEnabled": false,
-  "showThinkingSummaries": true,
-  "theme": "auto",
-  "editorMode": "normal",
-  "autoScrollEnabled": true,
-  "remoteControlAtStartup": true,
-  "agentPushNotifEnabled": true,
-  "gitAttribution": false,
-  "idleCompaction": true,
   "hooks": {
     "SessionStart": [
       {
@@ -99,5 +76,28 @@
         ]
       }
     ]
-  }
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"$HOME/.claude/statusline-command.sh\""
+  },
+  "enabledPlugins": {
+    "gopls-lsp@claude-plugins-official": false,
+    "cc-plugin-you-should-know@builtin": false
+  },
+  "effortLevel": "medium",
+  "modelSettings": {
+    "claude-opus-5": {
+      "effortLevel": "medium"
+    }
+  },
+  "promptSuggestionEnabled": false,
+  "showThinkingSummaries": true,
+  "theme": "auto",
+  "editorMode": "normal",
+  "idleCompaction": true,
+  "autoScrollEnabled": true,
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true,
+  "gitAttribution": false
 }

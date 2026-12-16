@@ -71,6 +71,7 @@ spoon.URLDispatcher.url_patterns = {
     { "https?://ceph%.odell%.sh", chromeBrowser },
 
     -- Open Zoom links directly in the Zoom app
+    { "https://workday%.zoom%.us/saml", chromeBrowser},
     { "https?://zoom%.us", zoomApp },
     { "https?://zoom%.com", zoomApp },
     { "https?://.*%.zoom%.us", zoomApp },

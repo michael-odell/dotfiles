@@ -13,6 +13,8 @@
 # Ignore myobsidian vault symlink
 /obsidian
 
+/skein
+
 
 # The .config directory is a mix of saved and not
 /.config/nvim/autoload
