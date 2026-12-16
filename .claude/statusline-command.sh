@@ -165,4 +165,10 @@ if [ "$total_in" -gt 0 ] || [ "$total_out" -gt 0 ]; then
   out="${out}  ${sep}  ${dim}ctx-in${reset} ${color_blue}${tok_in}${reset}  ${dim}ctx-out${reset} ${color_blue}${tok_out}${reset}"
 fi
 
+# 6. Whatever a plugin wants shown, ANSI colors included, as in the shell prompt: e.g. `[crag]` in
+#    zsh-wd-odell's crag pod.  Unset shows nothing.
+if [ -n "$STARSHIP_PLUGIN" ]; then
+  out="${out}  ${sep}  ${STARSHIP_PLUGIN}"
+fi
+
 printf '%b' "$out"
