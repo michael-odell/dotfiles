@@ -28,6 +28,7 @@ $fill\
 $cmd_duration\
 $terraform\
 ${env_var.STARSHIP_NOOK}\
+${env_var.STARSHIP_PLUGIN}\
 ($username$hostname[ | ](bright-black bg:0))\
 $time\
 [ ](bg:0)\
@@ -122,6 +123,11 @@ error_symbol = "[ > ](bold cyan bg:0)"
 # `[$NOOK]` on a background of $NOOK_COLOR, like prompt_odell_nook.  Built, colors included, by
 # `_starship_nook` in ~/.zshrc.
 [env_var.STARSHIP_NOOK]
+format = "$env_value[ ](bg:0)"
+
+# Whatever a plugin (e.g. zsh-wd-odell) wants shown, colors included as ANSI escapes like
+# STARSHIP_NOOK.  Unset shows nothing.
+[env_var.STARSHIP_PLUGIN]
 format = "$env_value[ ](bg:0)"
 
 # Location fields, built by `_starship_location` in ~/.zshrc.  Outside a skein, only STARSHIP_DIR.  In
